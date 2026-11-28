@@ -44,7 +44,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
   );
 }
 
-export function CheckoutForm() {
+export function CheckoutForm({ contact }: { contact?: { name: string; email: string } }) {
   const mounted = useMounted();
   const router = useRouter();
   const lines = useStore((s) => s.cart);
@@ -89,14 +89,14 @@ export function CheckoutForm() {
         <Step n={1} title="Contact details">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field name="name" title="Full name" error={errors?.name}>
-              <input id="name" name="name" required minLength={2} maxLength={80} autoComplete="name" aria-invalid={!!errors?.name} className={input} />
+              <input id="name" name="name" required minLength={2} maxLength={80} autoComplete="name" defaultValue={contact?.name} aria-invalid={!!errors?.name} className={input} />
             </Field>
             <Field name="phone" title="Mobile number" error={errors?.phone}>
               <input id="phone" name="phone" type="tel" inputMode="tel" required maxLength={20} autoComplete="tel" placeholder="01XXX-XXXXXX" aria-invalid={!!errors?.phone} className={input} />
             </Field>
             <div className="sm:col-span-2">
               <Field name="email" title="Email" optional error={errors?.email}>
-                <input id="email" name="email" type="email" maxLength={254} autoComplete="email" aria-invalid={!!errors?.email} className={input} />
+                <input id="email" name="email" type="email" maxLength={254} autoComplete="email" defaultValue={contact?.email} aria-invalid={!!errors?.email} className={input} />
               </Field>
             </div>
           </div>

@@ -24,7 +24,7 @@ export function EduHub() {
         <h2 className="text-[clamp(1.9rem,3.6vw,2.9rem)] leading-none font-black tracking-tight text-accent-yellow">
           Education <span className="text-white">Hub</span>
         </h2>
-        <p className="mt-3 max-w-md text-[14px] text-white/80">Circuit recipes, sessional lab guides and the exact parts for every experiment — in one place.</p>
+        <p className="mt-3 max-w-md text-[14px] text-white/80">Solve circuit puzzles, find team challenges and get the parts for your next project.</p>
 
         <div className="mt-7 grid grid-cols-3 gap-3">
           {stats.map(({ icon: Icon, value, label }) => (
@@ -41,7 +41,7 @@ export function EduHub() {
             const t = tones[deptTone[g.department] ?? "white"];
             return (
               <li key={g.department}>
-                <Link href={`/learn#lab-${g.department.toLowerCase()}`} className={cn("inline-block rounded-full px-3.5 py-1.5 text-[11.5px] font-black transition-transform hover:-translate-y-0.5", t.bg, t.text)}>
+                <Link href={`/learn/lab-guides/${g.department.toLowerCase()}`} className={cn("inline-block rounded-full px-3.5 py-1.5 text-[11.5px] font-black transition-transform hover:-translate-y-0.5", t.bg, t.text)}>
                   {g.department}
                 </Link>
               </li>
@@ -51,7 +51,7 @@ export function EduHub() {
 
         <div className="mt-8 flex flex-wrap gap-4 lg:mt-auto lg:pt-8">
           <AnimatedLink href="/learn" icon="sparkles" variant="accent" rainbow>Explore the Hub</AnimatedLink>
-          <MagicLink href="/learn#lab-guides" variant="light">Lab Guides</MagicLink>
+          <MagicLink href="/learn/lab-guides" variant="light">Lab Guides</MagicLink>
         </div>
       </div>
 

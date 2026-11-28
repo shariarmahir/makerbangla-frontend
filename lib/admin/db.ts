@@ -20,7 +20,7 @@ const store = (g.__mbStore ??= { cache: null, queue: Promise.resolve() });
 
 export async function readDb(): Promise<Db> {
   const mtime = await stat(file).then((s) => s.mtimeMs, () => -1);
-  if (store.cache && store.cache.mtime === mtime) return store.cache.db;
+  if (store.cache && store.cache.mtime === mtime) return upgrade(store.cache.db);
   if (mtime < 0) {
     const db = seed();
     await persist(db);
@@ -37,6 +37,7 @@ function upgrade(db: Db) {
   db.contacts ??= sample ? sampleContacts(Date.now()) : [];
   db.mails ??= [];
   db.reviews ??= sample ? sampleReviews(Date.now()) : [];
+  db.challenges ??= [];
   return db;
 }
 

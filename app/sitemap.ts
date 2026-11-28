@@ -1,8 +1,9 @@
 import type { MetadataRoute } from "next";
 import { articles } from "@/lib/data/articles";
 import { categories, products } from "@/lib/data/catalog";
-import { recipes } from "@/lib/data/learning";
-import { experiments } from "@/lib/lab/experiments";
+import { labGuides, recipes } from "@/lib/data/learning";
+import { competitions, teamChallenges } from "@/lib/challenges/catalog";
+import { missions } from "@/lib/circuit-forge/model";
 import { brands } from "@/lib/catalog";
 import { site } from "@/lib/site";
 
@@ -13,9 +14,17 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: url("/shop"), changeFrequency: "daily", priority: 0.9 },
     { url: url("/brands"), changeFrequency: "weekly", priority: 0.7 },
     { url: url("/learn"), changeFrequency: "weekly", priority: 0.8 },
-    { url: url("/learn/lab-kitchen"), changeFrequency: "weekly", priority: 0.8 },
-    { url: url("/learn/lab-kitchen/components"), changeFrequency: "monthly", priority: 0.5 },
-    ...experiments.map((e) => ({ url: url(`/learn/lab-kitchen/experiments/${e.slug}`), changeFrequency: "monthly" as const, priority: 0.6 })),
+    { url: url("/learn/engineering-lab"), changeFrequency: "monthly", priority: 0.8 },
+    { url: url("/learn/engineering-lab/circuit-cube"), changeFrequency: "monthly", priority: 0.7 },
+    { url: url("/learn/engineering-lab/play/free-design"), changeFrequency: "monthly", priority: 0.7 },
+    ...missions.map(({ id }) => ({ url: url(`/learn/engineering-lab/play/${id}`), changeFrequency: "monthly" as const, priority: 0.7 })),
+    { url: url("/learn/recipes"), changeFrequency: "monthly", priority: 0.8 },
+    { url: url("/learn/lab-guides"), changeFrequency: "monthly", priority: 0.8 },
+    ...labGuides.map(({ department }) => ({ url: url(`/learn/lab-guides/${department.toLowerCase()}`), changeFrequency: "monthly" as const, priority: 0.7 })),
+    { url: url("/learn/challenges"), changeFrequency: "weekly", priority: 0.8 },
+    { url: url("/learn/competitions"), changeFrequency: "weekly", priority: 0.8 },
+    ...teamChallenges.map(({ slug }) => ({ url: url(`/learn/challenges/${slug}`), changeFrequency: "weekly" as const, priority: 0.7 })),
+    ...competitions.map(({ slug }) => ({ url: url(`/learn/competitions/${slug}`), changeFrequency: "weekly" as const, priority: 0.6 })),
     { url: url("/blog"), changeFrequency: "weekly", priority: 0.7 },
     { url: url("/contact"), changeFrequency: "yearly", priority: 0.5 },
     { url: url("/track"), changeFrequency: "yearly", priority: 0.4 },

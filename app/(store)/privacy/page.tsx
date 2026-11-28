@@ -12,7 +12,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       title="Privacy Policy"
-      updated="14 November 2026"
+      updated="28 November 2026"
       sections={[
         {
           heading: "Who we are",
@@ -23,7 +23,8 @@ export default function PrivacyPage() {
           body: (
             <ul>
               <li>Order details you send us by WhatsApp, phone or email: name, phone number, delivery address and the items you want.</li>
-              <li>Your email address, only if you subscribe to our newsletter.</li>
+              <li>Account details you provide when you register, including your name, email address, engineering role and optional field. We store a salted password hash and use a session cookie to keep you signed in.</li>
+              <li>Your email address if you subscribe to our newsletter.</li>
               <li>Cart, wishlist and recently viewed items, stored in your own browser (local storage). This data stays on your device and is not sent to us.</li>
               <li>Basic server logs (such as IP address and browser type) kept by our hosting provider for security and reliability.</li>
               <li>Anonymous visit counts: the page visited, the referring website, a country-level location and whether you visited before. We use no cookies or identifiers for this, store no IP address, and skip it entirely if your browser sends Do Not Track.</li>
@@ -32,7 +33,7 @@ export default function PrivacyPage() {
         },
         {
           heading: "How we use it",
-          body: <p>To process and deliver orders, answer questions, send newsletters you asked for, prevent fraud and improve the website. We do not sell your personal information and we do not use advertising trackers.</p>,
+          body: <p>To operate your account, process and deliver orders, answer questions, send newsletters you asked for, prevent fraud and improve the website. We do not sell your personal information and we do not use advertising trackers.</p>,
         },
         {
           heading: "Sharing",

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
+import { getMember } from "@/lib/account/service";
 import { CheckoutForm } from "./checkout-form";
 
 export const metadata: Metadata = {
@@ -7,6 +9,11 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
   alternates: { canonical: "/checkout" },
 };
+
+async function CheckoutWithContact() {
+  const member = await getMember();
+  return <CheckoutForm contact={member ? { name: member.name, email: member.email } : undefined} />;
+}
 
 export default function CheckoutPage() {
   return (
@@ -17,7 +24,7 @@ export default function CheckoutPage() {
       <h1 className="text-[clamp(1.6rem,3vw,2.2rem)] font-black tracking-tight">
         <span className="text-gradient">Checkout</span>
       </h1>
-      <CheckoutForm />
+      <Suspense fallback={<div aria-hidden className="mt-6 h-96 rounded-2xl bg-soft" />}><CheckoutWithContact /></Suspense>
     </div>
   );
 }

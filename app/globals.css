@@ -292,3 +292,13 @@
     animation: kandari-flow 10s linear infinite;
   }
 }
+@keyframes learning-topic-glow {
+  from { box-shadow: 0 0 0 transparent; }
+  to { box-shadow: 0 0 12px color-mix(in srgb, var(--topic-glow) 58%, transparent); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .learning-topic:is(:hover, :focus-visible) {
+    animation: learning-topic-glow 450ms ease-out both;
+  }
+}

@@ -27,7 +27,7 @@ export function TeamManager({ members, leaves }: { members: Member[]; leaves: (L
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-2">
         <Btn tone="primary" onClick={() => setEdit({ access: [] })}><Icon name="user-plus" className="size-4" /> Add team member</Btn>
-        <p className="text-[12.5px] font-semibold text-subtle">Each member signs in at /account with their username (or email) and password.</p>
+        <p className="text-[12.5px] font-semibold text-subtle">Each team member signs in at /account/team with their username or email and password.</p>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">

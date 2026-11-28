@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 
 const field = "h-12 w-full rounded-xl bg-soft px-4 text-[14px] font-semibold text-ink ring-1 ring-line outline-none transition-shadow placeholder:font-medium placeholder:text-subtle/70 focus:bg-white focus:ring-2 focus:ring-brand";
 
-export function ContactForm() {
+export function ContactForm({ initialMessage, submitLabel = "Send message" }: { initialMessage?: string; submitLabel?: string } = {}) {
   const [state, action, pending] = useActionState<ContactState, FormData>(sendContact, null);
   if (state?.ok)
     return (
@@ -41,15 +41,15 @@ export function ContactForm() {
       </label>
       <label className="block sm:col-span-2">
         <span className="mb-1.5 block text-[12.5px] font-bold text-ink">Message</span>
-        <textarea name="message" required minLength={10} maxLength={2000} rows={5} defaultValue={f?.message} className={cn(field, "h-auto py-3 leading-relaxed")} placeholder="Parts list, order number, or what you're building…" />
+        <textarea name="message" required minLength={10} maxLength={2000} rows={initialMessage ? 8 : 5} defaultValue={f?.message ?? initialMessage} className={cn(field, "h-auto py-3 leading-relaxed")} placeholder="Parts list, order number, or what you're building…" />
       </label>
       {/* Honeypot for bots — hidden from people and screen readers */}
       <input name="company" tabIndex={-1} autoComplete="off" aria-hidden className="absolute -left-[9999px] size-px opacity-0" />
       <p role="alert" aria-live="polite" className="min-h-5 text-[12.5px] font-bold text-sale sm:col-span-2">{state?.message}</p>
       <div className="sm:col-span-2">
-        <MagicButton type="submit" disabled={pending}>
+        <MagicButton type="submit" disabled={pending} variant={initialMessage ? "accent" : undefined}>
           {pending ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}
-          {pending ? "Sending…" : "Send message"}
+          {pending ? "Sending…" : submitLabel}
         </MagicButton>
       </div>
     </form>

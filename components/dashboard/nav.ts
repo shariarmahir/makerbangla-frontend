@@ -8,6 +8,7 @@ export const dashNav: { href: string; label: string; icon: IconName; area: Secti
   { href: "/dashboard/invoices", label: "Invoices & receipts", icon: "receipt-text", area: "orders", group: "Sales" },
   { href: "/dashboard/products", label: "Products & stock", icon: "boxes", area: "products", group: "Catalog" },
   { href: "/dashboard/promotions", label: "Promotions", icon: "sparkles", area: "promotions", group: "Catalog" },
+  { href: "/dashboard/learning", label: "Learning Hub", icon: "file-pen-line", area: "learning", group: "Catalog" },
   { href: "/dashboard/clients", label: "Clients & leads", icon: "users-round", area: "clients", group: "Customers" },
   { href: "/dashboard/inbox", label: "Inbox & email", icon: "mail-check", area: "clients", group: "Customers" },
   { href: "/dashboard/finance", label: "Finance & reports", icon: "wallet", area: "finance", group: "Money" },

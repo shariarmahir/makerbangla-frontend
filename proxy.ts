@@ -1,33 +1,43 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, verifySession } from "@/lib/admin/session";
+import { readDb } from "@/lib/admin/db";
 import { articles } from "@/lib/data/articles";
 import { products } from "@/lib/data/catalog";
-import { recipes } from "@/lib/data/learning";
-import { experiments } from "@/lib/lab/experiments";
-
-const labExperiments = new Set(experiments.map((e) => e.slug));
+import { labGuides, recipes } from "@/lib/data/learning";
+import { competitions, teamChallenges } from "@/lib/challenges/catalog";
+import { missions } from "@/lib/circuit-forge/model";
 
 const known: Record<string, Set<string>> = {
   products: new Set(products.map((p) => p.slug)),
-  learn: new Set(recipes.map((r) => r.slug)),
+  learn: new Set([...recipes.map((r) => r.slug), "engineering-lab", "recipes", "lab-guides", "challenges", "competitions"]),
   blog: new Set(articles.map((a) => a.slug)),
 };
 
-export function proxy(request: NextRequest) {
+const learningDetails = new Set([
+  "recipes/create",
+  "projects/shared",
+  "engineering-lab/create",
+  "engineering-lab/circuit-cube",
+  "engineering-lab/play/free-design",
+  ...missions.map(({ id }) => `engineering-lab/play/${id}`),
+  ...labGuides.map(({ department }) => `lab-guides/${department.toLowerCase()}`),
+  ...teamChallenges.map(({ slug }) => `challenges/${slug}`),
+  ...competitions.flatMap(({ slug }) => [`competitions/${slug}`, `challenges/competitions/${slug}`]),
+]);
+
+export async function proxy(request: NextRequest) {
   const [, section = "", slug = "", ...rest] = request.nextUrl.pathname.split("/");
 
   // Dashboard: a cheap signature check up front. Pages and actions still verify the session against the store.
   if (section === "dashboard") {
     if (verifySession(request.cookies.get(SESSION_COOKIE)?.value)) return;
-    return NextResponse.redirect(new URL("/account", request.url));
+    return NextResponse.redirect(new URL("/account/team", request.url));
   }
 
-  // Lab Kitchen lives under the Learning Hub: its home, the bench, the component library and each experiment.
-  if (section === "learn" && slug === "lab-kitchen") {
-    const [sub = "", item = "", ...more] = rest;
-    const ok = !more.length && ((!sub) || ((sub === "workspace" || sub === "components") && !item) || (sub === "experiments" && labExperiments.has(item)));
-    if (ok) return;
-    return NextResponse.rewrite(new URL("/_not-found", request.url), { status: 404 });
+  if (section === "learn" && learningDetails.has([slug, ...rest].join("/"))) return;
+  if (section === "learn" && slug === "challenges" && rest.length === 1 && /^[a-z0-9-]{1,90}$/.test(rest[0])) {
+    const { challenges } = await readDb();
+    if (challenges.some((item) => item.published && item.slug === rest[0])) return;
   }
 
   // Unknown detail URLs get a real 404 status (the pages stream under Suspense, so status can't change later).

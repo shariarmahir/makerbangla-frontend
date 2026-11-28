@@ -94,7 +94,7 @@ const slides: Slide[] = [
   },
 ];
 
-/** One hero slide. Shared with the Lab Kitchen hero; `heading="h1"` when the slide is the page title. */
+/** One hero slide. Use an h1 for the first slide. */
 export function SlideView({ s, first, heading: H = "h2" }: { s: Slide; first: boolean; heading?: "h1" | "h2" }) {
   const t = heroTones[s.tone];
   return (

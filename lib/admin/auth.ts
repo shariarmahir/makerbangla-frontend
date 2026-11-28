@@ -29,7 +29,7 @@ export async function getUser(): Promise<User | null> {
 /** For pages: signed-out users go to sign in, users without access go to their dashboard home. */
 export async function requireUser(area?: Section | "admin") {
   const user = await getUser();
-  if (!user) redirect("/account");
+  if (!user) redirect("/account/team");
   if (area && !canAccess(user, area)) redirect("/dashboard");
   return user;
 }

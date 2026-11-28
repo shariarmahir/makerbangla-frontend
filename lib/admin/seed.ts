@@ -213,6 +213,7 @@ export function seed(): Db {
     ],
     messages: [],
     promos,
+    challenges: [],
     products: catalog,
     visits: {},
     sampleVisits,

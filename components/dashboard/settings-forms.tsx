@@ -47,7 +47,7 @@ export function PasswordForm() {
         <Field label="New password" hint="At least 10 characters."><input name="next" type="password" required minLength={10} autoComplete="new-password" className={input} /></Field>
         <Field label="Repeat new password"><input name="confirm" type="password" required minLength={10} autoComplete="new-password" className={input} /></Field>
         <div className="flex flex-wrap justify-between gap-2">
-          <ConfirmButton icon={false} label="Sign out everywhere" confirm="Sign out all devices" onConfirm={() => exec(() => signOutEverywhere()).then((r) => r.ok && router.push("/account"))} className="h-10 px-4" />
+          <ConfirmButton icon={false} label="Sign out everywhere" confirm="Sign out all devices" onConfirm={() => exec(() => signOutEverywhere()).then((r) => r.ok && router.push("/account/team"))} className="h-10 px-4" />
           <Btn type="submit" tone="primary" disabled={pending}><Icon name="key" className="size-4" /> Change password</Btn>
         </div>
       </form>

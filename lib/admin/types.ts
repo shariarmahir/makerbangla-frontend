@@ -1,11 +1,13 @@
 import type { Order } from "@/lib/order";
 import type { ToneName } from "@/lib/tones";
+import type { ManagedChallenge } from "@/lib/challenges/catalog";
 
 /** Dashboard areas an employee can be given access to. Everyone has their own tasks, calendar, leave and chat; Team stays with the super admin. */
 export const sections = {
   orders: "Orders & invoices",
   products: "Products",
   promotions: "Promotions",
+  learning: "Learning Hub",
   clients: "Clients, leads & email",
   finance: "Finance",
 } as const;
@@ -196,6 +198,7 @@ export type Db = {
   leaves: Leave[];
   messages: Message[];
   promos: Promo[];
+  challenges: ManagedChallenge[];
   products: CatalogItem[];
   visits: Record<string, DayVisits>;
   sampleVisits: Record<string, DayVisits>;

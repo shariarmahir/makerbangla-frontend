@@ -62,14 +62,14 @@ export async function signIn(_: SignInState, form: FormData): Promise<SignInStat
 
 export async function signOut() {
   await endSession();
-  redirect("/account");
+  redirect("/account/team");
 }
 
 /** One click into the employee dashboard as the sample dispatch employee — only while the store holds no real customer data. */
 export async function demoSignIn() {
   const db = await readDb();
   const e = demoEmployee(db);
-  if (!e || !sessionReady()) redirect("/account");
+  if (!e || !sessionReady()) redirect("/account/team");
   await startSession({ sub: e.id, role: "staff", v: e.sessionVersion });
   await mutate((d) => log(d, e.name, "opened the employee demo"));
   redirect("/dashboard");

@@ -47,6 +47,8 @@ const nextConfig = (phase: string): NextConfig => ({
   turbopack: {
     rules: {
       "*.css": {
+        // Let Next scope CSS Modules and generate their class-name exports.
+        condition: { not: { path: /\.module\.css$/ } },
         loaders: ["@tailwindcss/turbopack"],
         as: "*.css",
       },

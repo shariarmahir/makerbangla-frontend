@@ -1,6 +1,7 @@
 import Form from "next/form";
 import Image from "next/image";
 import Link from "next/link";
+import { Suspense } from "react";
 import { ArrowRight, ChevronDown, Headphones, LayoutGrid, Search, UserRound } from "lucide-react";
 import { categories, products } from "@/lib/data/catalog";
 import { brands, collections, deals, getProduct } from "@/lib/catalog";
@@ -9,6 +10,25 @@ import { bdt, cn, discount } from "@/lib/utils";
 import { TopTicker, type TickerItem } from "./top-ticker";
 import { CartButton, MobileMenu, WishlistLink } from "./header-actions";
 import { RecentlyViewed } from "./recently-viewed";
+import { LearningMenu } from "@/components/learn/navigation";
+import { getMember } from "@/lib/account/service";
+
+function AccountEntry({ compact = false, signedIn = false }: { compact?: boolean; signedIn?: boolean }) {
+  const label = signedIn ? "My account" : "Sign in";
+  if (compact) {
+    return <Link href="/account" aria-label={label} className="grid size-10 place-items-center rounded-full bg-tile-sky/60 text-tile-navy transition-colors hover:bg-tile-sky lg:hidden"><UserRound aria-hidden className="size-[19px]" strokeWidth={2} /></Link>;
+  }
+  return (
+    <Link href="/account" className="group flex shrink-0 items-center gap-2 rounded-full py-1 pr-3.5 pl-1 text-[12px] font-extrabold text-tile-navy ring-1 ring-tile-sky transition-colors hover:bg-tile-sky/40">
+      <span className="grid size-7 place-items-center rounded-full bg-tile-navy text-tile-yellow"><UserRound aria-hidden className="size-3.5" strokeWidth={2.4} /></span>
+      {label}
+    </Link>
+  );
+}
+
+async function MemberEntry({ compact = false }: { compact?: boolean }) {
+  return <AccountEntry compact={compact} signedIn={Boolean(await getMember())} />;
+}
 
 /** Announcement bar messages, built from live catalog data (no invented sales or shipment figures). */
 function tickerItems(): TickerItem[] {
@@ -171,7 +191,7 @@ export function SiteHeader() {
           <TopTicker items={tickerItems()} fallback={`Welcome to ${site.name} — parts, kits and lab gear for every engineering student.`} />
           <nav aria-label="Utility" className="hidden shrink-0 items-center gap-5 md:flex">
             <Link href="/shop" className="underline-offset-4 hover:underline">Catalogue</Link>
-            <Link href="/learn#lab-guides" className="underline-offset-4 hover:underline">Lab Guides</Link>
+            <Link href="/learn/lab-guides" className="underline-offset-4 hover:underline">Lab Guides</Link>
             <Link href="/info" className="underline-offset-4 hover:underline">Info</Link>
             <Link href="/contact" className="underline-offset-4 hover:underline">Contact Us</Link>
             <a href={`tel:${site.phoneIntl}`} className="font-black tabular-nums underline-offset-4 hover:underline">{site.phone}</a>
@@ -220,9 +240,7 @@ export function SiteHeader() {
                 <span className="block text-[12.5px] font-extrabold text-tile-navy">{site.phone}</span>
               </span>
             </a>
-            <Link href="/account" aria-label="Sign in" className="grid size-10 place-items-center rounded-full bg-tile-sky/60 text-tile-navy transition-colors hover:bg-tile-sky lg:hidden">
-              <UserRound className="size-[19px]" strokeWidth={2} />
-            </Link>
+            <Suspense fallback={<AccountEntry compact />}><MemberEntry compact /></Suspense>
             <WishlistLink />
             <CartButton />
           </div>
@@ -251,13 +269,8 @@ export function SiteHeader() {
                   ))}
                 </span>
               </Link>
-              <Dropdown className="h-full" panel="w-56" label="Learning Hub">
-                <ul className="p-2">
-                  <li><Link href="/learn" className={menuLink}>Learning Hub</Link></li>
-                  <li><Link href="/learn/lab-kitchen" className={menuLink}>Lab Kitchen</Link></li>
-                  <li><Link href="/learn#lab-guides" className={menuLink}>Lab Guides</Link></li>
-                  <li><Link href="/blog" className={menuLink}>Tech Insights</Link></li>
-                </ul>
+              <Dropdown className="h-full" panel="w-[25rem]" label="Learning Hub">
+                <LearningMenu />
               </Dropdown>
               <Dropdown className="hidden h-full xl:block" panel="w-80" label="Recently Viewed">
                 <RecentlyViewed />
@@ -265,15 +278,7 @@ export function SiteHeader() {
               <Link href="/info" className={navLink}>Info</Link>
               <Link href="/contact" className={navLink}>Contact</Link>
             </nav>
-            <Link
-              href="/account"
-              className="group flex shrink-0 items-center gap-2 rounded-full py-1 pr-3.5 pl-1 text-[12px] font-extrabold text-tile-navy ring-1 ring-tile-sky transition-colors hover:bg-tile-sky/40"
-            >
-              <span className="grid size-7 place-items-center rounded-full bg-tile-navy text-tile-yellow">
-                <UserRound className="size-3.5" strokeWidth={2.4} />
-              </span>
-              Sign in
-            </Link>
+            <Suspense fallback={<AccountEntry />}><MemberEntry /></Suspense>
           </div>
         </div>
       </header>
