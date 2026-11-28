@@ -2,7 +2,8 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { endSession, startSession } from "./auth";
+import { endSession, startSession, storeTeamToken } from "./auth";
+import { backendRequest, hasBackend } from "@/lib/backend";
 import { log, mutate, readDb } from "./db";
 import { adminEmail, adminPasswordHash } from "./admin-account";
 import { sessionReady, verifyPassword } from "./session";
@@ -26,6 +27,13 @@ export async function signIn(_: SignInState, form: FormData): Promise<SignInStat
 
   const password = String(form.get("password") ?? "").slice(0, 200);
   if (!id || !password) return { id, error: "Enter your email or username and password." };
+  if (hasBackend()) {
+    const result = await backendRequest<{ token: string }>("/admin/auth/sign-in", { body: { id, password } });
+    if (!result.ok) return { id, error: result.error };
+    await storeTeamToken(result.data.token);
+    redirect("/dashboard");
+  }
+  if (process.env.NODE_ENV === "production") return { id, error: "Team sign-in is temporarily unavailable." };
 
   if (!sessionReady()) return { id, error: "Sign-in isn't configured on this server yet." };
 
@@ -67,6 +75,12 @@ export async function signOut() {
 
 /** One click into the employee dashboard as the sample dispatch employee — only while the store holds no real customer data. */
 export async function demoSignIn() {
+  if (hasBackend()) {
+    const result = await backendRequest<{ token: string }>("/admin/auth/demo", { method: "POST" });
+    if (!result.ok) redirect("/account/team");
+    await storeTeamToken(result.data.token);
+    redirect("/dashboard");
+  }
   const db = await readDb();
   const e = demoEmployee(db);
   if (!e || !sessionReady()) redirect("/account/team");

@@ -57,6 +57,7 @@ const nextConfig = (phase: string): NextConfig => ({
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
+      { source: "/dashboard/:path*", headers: [{ key: "Content-Security-Policy", value: `${csp}; frame-src 'self' blob:` }] },
       { source: "/images/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
       { source: "/brand/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
     ];

@@ -35,6 +35,17 @@ const slides: Slide[] = [
     description: "The ATmega328P board behind most microprocessor sessionals, robots and first IoT builds.",
   },
   {
+    product: "arduino-starter-kit",
+    alt: "Arduino starter kit with breadboard, jumpers and components",
+    kicker: "Learning Hub",
+    title: "Learn by Building",
+    watermark: "Learn",
+    cta: "Start Learning",
+    href: "/learn",
+    tone: "navy",
+    description: "Circuit recipes, lab guides for your department and CircuitForge missions — then the exact parts, in one cart.",
+  },
+  {
     product: "raspberry-pi-4",
     alt: "Raspberry Pi 4 Model B",
     kicker: "Raspberry Pi 4",
@@ -42,7 +53,7 @@ const slides: Slide[] = [
     watermark: "Raspberry",
     cta: "Explore Pi 4",
     href: "/products/raspberry-pi-4",
-    tone: "navy",
+    tone: "sky",
     description: "Quad-core Linux computer for computer vision, ML inference and campus IoT gateways.",
   },
   {
@@ -64,7 +75,7 @@ const slides: Slide[] = [
     watermark: "Precision",
     cta: "Shop Workshop",
     href: "/shop?category=mechanical",
-    tone: "sky",
+    tone: "yellow",
     description: "0.01 mm resolution for the machine shop, metrology lab and every project fit check.",
   },
 ];
@@ -73,7 +84,7 @@ const slides: Slide[] = [
 export function SlideView({ s, first, heading: H = "h2" }: { s: Slide; first: boolean; heading?: "h1" | "h2" }) {
   const t = heroTones[s.tone];
   return (
-    <div className={cn("relative isolate grid h-full min-h-[460px] grid-rows-[auto_1fr_auto] overflow-hidden rounded-[26px] p-6 sm:min-h-[420px] sm:p-10 lg:aspect-[16/6.2] lg:min-h-0 lg:p-14", t.bg, t.fg)}>
+    <div className={cn("relative isolate grid h-full min-h-[460px] grid-rows-[auto_1fr_auto] overflow-hidden rounded-[26px] p-6 sm:min-h-[420px] sm:p-10 lg:aspect-[16/6.2] lg:min-h-0 lg:p-14 2xl:aspect-[16/5.2] 2xl:px-20", t.bg, t.fg)}>
       <span aria-hidden className="absolute -top-1/3 -left-1/4 -z-20 size-[70%] rounded-full bg-white/10 blur-3xl" />
       {/* Giant watermark word behind the product */}
       <p
@@ -113,7 +124,7 @@ export function SlideView({ s, first, heading: H = "h2" }: { s: Slide; first: bo
 
 export function Hero() {
   return (
-    <section aria-label="Featured" className="container-x pt-4 sm:pt-6">
+    <section data-ruler-label="Featured" aria-label="Featured" className="container-x pt-4 sm:pt-6">
       <Carousel label="Featured products" item="basis-full" arrows="none" dots autoplay={6500}>
         {slides.map((s, i) => (
           <SlideView key={s.product} s={s} first={i === 0} />

@@ -160,8 +160,8 @@ export function toCsv(rows: (string | number | undefined)[][]) {
       r
         .map((v) => {
           let s = String(v ?? "");
-          if (/^[=+\-@]/.test(s) && !/^-?\d/.test(s)) s = `'${s}`;
-          return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+          if (typeof v === "string" && /^[\s\uFEFF]*[=+\-@]/.test(s)) s = `'${s}`;
+          return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
         })
         .join(","),
     )

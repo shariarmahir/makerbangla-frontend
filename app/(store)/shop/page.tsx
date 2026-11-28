@@ -6,7 +6,8 @@ import { SlidersHorizontal, X } from "lucide-react";
 import { ProductCard, productGrid } from "@/components/product/product-card";
 import { MagicButton, MagicLink } from "@/components/ui/magic-button";
 import { applications, categories, departmentNames, departments, interfaces, voltages } from "@/lib/data/catalog";
-import { brands, getBrand, getCategory, parseFilters, searchProducts, sorts, type Filters, collections } from "@/lib/catalog";
+import { brands, brandsOf, getCategory, parseFilters, searchProducts, sorts, type Filters, collections } from "@/lib/catalog";
+import { storeProducts } from "@/lib/backend";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
@@ -17,8 +18,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/shop" },
 };
 
-const filterFields = [
-  { name: "brand", label: "Brand", options: brands.map((b) => [b.slug, b.name] as const) },
+const otherFilters = [
   { name: "department", label: "Department", options: departments.map((d) => [d, departmentNames[d]] as const) },
   { name: "voltage", label: "Voltage / Rating", options: voltages.map((v) => [v, v] as const) },
   { name: "interface", label: "Interface", options: interfaces.map((v) => [v, v] as const) },
@@ -37,10 +37,16 @@ const select = "h-10 w-full rounded-lg border border-line bg-white px-3 text-[12
 const label = "mb-1.5 block text-[11px] font-bold tracking-wider text-subtle uppercase";
 
 async function Results({ searchParams }: Pick<PageProps<"/shop">, "searchParams">) {
-  const f = parseFilters(await searchParams);
-  const list = searchProducts(f);
+  const [params, catalogue] = await Promise.all([searchParams, storeProducts()]);
+  const brands = brandsOf(catalogue);
+  const filterFields = [
+    { name: "brand", label: "Brand", options: brands.map((b) => [b.slug, b.name] as const) },
+    ...otherFilters,
+  ] as const;
+  const f = parseFilters(params, brands);
+  const list = searchProducts(f, catalogue);
   const category = f.category ? getCategory(f.category) : undefined;
-  const brand = f.brand ? getBrand(f.brand) : undefined;
+  const brand = brands.find((b) => b.slug === f.brand);
   const active = (["q", "collection", "brand", "department", "voltage", "interface", "application"] as const).filter((k) => f[k]);
 
   const allCats = [{ slug: undefined, name: "All products" }, ...categories];

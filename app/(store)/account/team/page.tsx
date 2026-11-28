@@ -9,6 +9,7 @@ import { getUser } from "@/lib/admin/auth";
 import { demoSignIn } from "@/lib/admin/auth-actions";
 import { demoEmployee } from "@/lib/admin/demo";
 import { readDb } from "@/lib/admin/db";
+import { hasBackend } from "@/lib/backend";
 import { site } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -33,6 +34,7 @@ async function SessionHint() {
 
 /** One-click employee demo, offered only while the store is pure sample data (see `lib/admin/demo.ts`). */
 async function DemoAccess() {
+  if (hasBackend() || process.env.NODE_ENV === "production") return null;
   await connection();
   const db = await readDb();
   const e = demoEmployee(db);

@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { mutate, readDb, uid } from "@/lib/admin/db";
 import { contactTopics } from "@/lib/admin/types";
 import { clientIp, limiter } from "@/lib/rate-limit";
+import { backendRequest, hasBackend } from "@/lib/backend";
 
 const newsletterHits = limiter("newsletter", 5, 10 * 60_000);
 const contactHits = limiter("contact", 5, 10 * 60_000);
@@ -14,6 +15,10 @@ export type SubscribeState = { ok: boolean; message: string } | null;
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,24}$/i;
 
 export async function subscribe(_: SubscribeState, form: FormData): Promise<SubscribeState> {
+  if (hasBackend()) {
+    const result = await backendRequest<{ message: string }>("/newsletter", { body: { email: String(form.get("email") ?? ""), company: String(form.get("company") ?? "") } });
+    return result.ok ? { ok: true, message: result.data.message } : { ok: false, message: result.error };
+  }
   // Honeypot: bots fill every field.
   if (form.get("company")) return { ok: true, message: "Thanks for subscribing!" };
 
@@ -46,6 +51,11 @@ export type ContactState = { ok: boolean; message: string; fields?: Record<strin
 export async function sendContact(_: ContactState, form: FormData): Promise<ContactState> {
   const get = (k: string, max: number) => String(form.get(k) ?? "").trim().slice(0, max);
   const fields = { name: get("name", 80), email: get("email", 254).toLowerCase(), phone: get("phone", 20), topic: get("topic", 40), message: get("message", 2000) };
+  if (hasBackend()) {
+    const result = await backendRequest<{ message: string }>("/contact", { body: { ...fields, company: String(form.get("company") ?? "") } });
+    return result.ok ? { ok: true, message: result.data.message } : { ok: false, message: result.error, fields };
+  }
+  if (process.env.NODE_ENV === "production") return { ok: false, message: "Contact is temporarily unavailable. Please call or WhatsApp us.", fields };
   if (form.get("company")) return { ok: true, message: "Thanks! We'll get back to you soon." }; // honeypot
 
   const ip = clientIp(await headers());
@@ -77,6 +87,11 @@ export type ReviewState = { ok: boolean; message: string; fields?: Record<string
 export async function submitReview(_: ReviewState, form: FormData): Promise<ReviewState> {
   const get = (k: string, max: number) => String(form.get(k) ?? "").trim().slice(0, max);
   const fields = { name: get("name", 60), role: get("role", 60), rating: get("rating", 1), text: get("text", 800) };
+  if (hasBackend()) {
+    const result = await backendRequest<{ message: string }>("/reviews", { body: { ...fields, company: String(form.get("company") ?? "") } });
+    return result.ok ? { ok: true, message: result.data.message } : { ok: false, message: result.error, fields };
+  }
+  if (process.env.NODE_ENV === "production") return { ok: false, message: "Review submission is temporarily unavailable.", fields };
   if (form.get("company")) return { ok: true, message: "Thank you for your review!" }; // honeypot
 
   const ip = clientIp(await headers());

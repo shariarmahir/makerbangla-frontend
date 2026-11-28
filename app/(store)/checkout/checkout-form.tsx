@@ -2,14 +2,14 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { startTransition, useActionState, useEffect, useState, useSyncExternalStore } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Banknote, Check, Loader2, Lock, MapPin, ShoppingCart, Store, Truck } from "lucide-react";
 import { MagicButton, MagicLink } from "@/components/ui/magic-button";
 import { placeOrder } from "./actions";
 import type { PlaceOrderState } from "@/lib/order";
 import { saveOrder } from "@/lib/orders-store";
 import { deliveryOptions, site, type DeliveryId } from "@/lib/site";
-import { cart, cartTotal, useStore } from "@/lib/store";
+import { cart, useStore } from "@/lib/store";
 import { bdt, cn } from "@/lib/utils";
 
 const noop = () => () => {};
@@ -44,13 +44,14 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
   );
 }
 
-export function CheckoutForm({ contact }: { contact?: { name: string; email: string } }) {
+export function CheckoutForm({ contact, prices }: { contact?: { name: string; email: string }; prices?: Record<string, number> }) {
   const mounted = useMounted();
   const router = useRouter();
   const lines = useStore((s) => s.cart);
-  const subtotal = useStore(cartTotal);
+  const subtotal = lines.reduce((sum, line) => sum + (prices?.[line.slug] ?? line.price) * line.qty, 0);
   const [delivery, setDelivery] = useState<DeliveryId>("inside-dhaka");
   const [state, dispatch, pending] = useActionState<PlaceOrderState, FormData>(placeOrder, null);
+  const attempt = useRef<{ form: string; key: string } | null>(null);
 
   const fee = deliveryOptions.find((d) => d.id === delivery)!.fee;
   const errors = state && !state.ok ? state.errors : undefined;
@@ -79,8 +80,13 @@ export function CheckoutForm({ contact }: { contact?: { name: string; email: str
       onSubmit={(e) => {
         // Dispatch manually so React doesn't reset the fields when validation fails.
         e.preventDefault();
+        if (pending) return;
         const data = new FormData(e.currentTarget);
         data.set("items", JSON.stringify(lines.map(({ slug, qty }) => ({ slug, qty }))));
+        data.set("expectedTotal", String(subtotal + fee));
+        const form = JSON.stringify([...data]);
+        if (attempt.current?.form !== form) attempt.current = { form, key: crypto.randomUUID() };
+        data.set("checkoutKey", attempt.current.key);
         startTransition(() => dispatch(data));
       }}
       className="mt-6 grid gap-6 lg:grid-cols-[1fr_380px] lg:items-start"
@@ -187,7 +193,7 @@ export function CheckoutForm({ contact }: { contact?: { name: string; email: str
                 <span className="absolute -top-0 -right-0 grid h-5 min-w-5 place-items-center rounded-bl-lg bg-ink px-1 text-[10px] font-bold text-white tabular-nums">{l.qty}</span>
               </span>
               <span className="line-clamp-2 flex-1 text-[12.5px] leading-snug font-semibold">{l.name}</span>
-              <span className="text-[13px] font-extrabold tabular-nums">{bdt(l.price * l.qty)}</span>
+              <span className="text-[13px] font-extrabold tabular-nums">{bdt((prices?.[l.slug] ?? l.price) * l.qty)}</span>
             </li>
           ))}
         </ul>

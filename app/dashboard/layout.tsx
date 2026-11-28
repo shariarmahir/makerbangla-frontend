@@ -5,6 +5,8 @@ import { Icon } from "@/components/dashboard/icon";
 import { Shell, type Alert } from "@/components/dashboard/shell";
 import { canAccess, requireUser } from "@/lib/admin/auth";
 import { readDb } from "@/lib/admin/db";
+import { teamData } from "@/lib/admin/action";
+import { hasBackend } from "@/lib/backend";
 
 export const metadata: Metadata = {
   title: { default: "Dashboard", template: "%s · Dashboard" },
@@ -27,6 +29,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
 async function Frame({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
+  if (hasBackend()) {
+    const { alerts, badges, hasSample } = await teamData<{ alerts: Alert[]; badges: Record<string, number>; hasSample: boolean }>("/shell");
+    return <DashboardFrame user={user} alerts={alerts} badges={badges} hasSample={hasSample}>{children}</DashboardFrame>;
+  }
   const db = await readDb();
 
   const alerts: Alert[] = [];
@@ -61,6 +67,10 @@ async function Frame({ children }: { children: React.ReactNode }) {
 
   const hasSample = db.orders.some((o) => o.sample) || Object.keys(db.sampleVisits).length > 0;
 
+  return <DashboardFrame user={user} alerts={alerts} badges={badges} hasSample={hasSample}>{children}</DashboardFrame>;
+}
+
+function DashboardFrame({ children, user, alerts, badges, hasSample }: { children: React.ReactNode; user: Awaited<ReturnType<typeof requireUser>>; alerts: Alert[]; badges: Record<string, number>; hasSample: boolean }) {
   return (
     <Shell user={user} alerts={alerts} badges={badges}>
       {hasSample && user.role === "admin" && (

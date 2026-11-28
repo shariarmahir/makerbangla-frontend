@@ -1,21 +1,26 @@
 "use server";
 
+import { hasBackend } from "@/lib/backend";
+
 import { z } from "zod";
 import { normalizeBdPhone } from "@/lib/order";
 import { deliveryOptions } from "@/lib/site";
-import { idOf, money, run, str, UserError } from "../action";
+import { idOf, money, run, str, UserError, teamMutation, teamRequest } from "../action";
 import { log, mutate } from "../db";
-import { couriers, type DashOrder, type OrderStatus } from "../types";
+import { couriers, orderStatuses, type DashOrder, type OrderJournalEntry, type OrderStatus } from "../types";
 
 const byId = (db: { orders: DashOrder[] }, id: string) => {
   const o = db.orders.find((x) => x.id === id);
   if (!o) throw new UserError("That order no longer exists.");
   return o;
 };
-const ids = z.array(idOf).min(1).max(500);
+const ids = z.array(idOf).min(1).max(500).transform((items) => [...new Set(items)]);
 const stamp = (o: DashOrder, status: OrderStatus, by: string, note?: string) => {
   o.status = status;
   o.history.push({ status, at: new Date().toISOString(), by, ...(note ? { note } : {}) });
+};
+const record = (order: DashOrder, kind: OrderJournalEntry["kind"], by: string, text: string) => {
+  (order.journal ??= []).push({ kind, by, text, at: new Date().toISOString() });
 };
 /** Next step after approval. Pickup orders skip "on the way": packed → handed over. */
 const nextOf = (o: DashOrder): OrderStatus | null =>
@@ -23,6 +28,7 @@ const nextOf = (o: DashOrder): OrderStatus | null =>
 
 /** Owner approval: new orders become "Approved" and go to the team member with the fewest open orders. */
 export async function approveOrders(input: { ids: string[] }) {
+  if (hasBackend()) return teamMutation<number>("/orders/approve", input, "POST");
   return run("admin", z.object({ ids }), input, ({ ids }, user) =>
     mutate((db) => {
       const staff = db.employees.filter((e) => e.active && e.access.includes("orders"));
@@ -32,7 +38,11 @@ export async function approveOrders(input: { ids: string[] }) {
         const o = db.orders.find((x) => x.id === id);
         if (!o || o.status !== "pending") continue;
         stamp(o, "confirmed", user.name);
-        o.assignee ??= staff.length ? staff.reduce((a, b) => (load(b.id) < load(a.id) ? b : a)).id : "admin";
+        if (!o.assignee || (o.assignee !== "admin" && !staff.some((employee) => employee.id === o.assignee))) {
+          const handler = staff.length ? staff.reduce((a, b) => (load(b.id) < load(a.id) ? b : a)) : undefined;
+          o.assignee = handler?.id ?? "admin";
+          record(o, "assignment", user.name, `Assigned to ${handler?.name ?? "the owner"}`);
+        }
         n++;
       }
       if (!n) throw new UserError("Nothing to approve — those orders were already handled.");
@@ -44,6 +54,7 @@ export async function approveOrders(input: { ids: string[] }) {
 
 /** Owner decision: reject a new order, or cancel an open one, with a reason the team can see. */
 export async function cancelOrder(input: { id: string; reason: string }) {
+  if (hasBackend()) return teamMutation<null>(`/orders/${encodeURIComponent(input.id)}/cancel`, input, "POST");
   return run("admin", z.object({ id: idOf, reason: str(200, 2, "Reason") }), input, ({ id, reason }, user) =>
     mutate((db) => {
       const o = byId(db, id);
@@ -58,13 +69,16 @@ export async function cancelOrder(input: { id: string; reason: string }) {
 }
 
 /** One click: move approved orders one step on (packed → on the way → delivered). Shipping needs a courier. */
-export async function advanceOrders(input: { ids: string[]; courier?: string; tracking?: string }) {
-  const schema = z.object({ ids, courier: z.enum(couriers).optional(), tracking: str(40).optional() });
-  return run("orders", schema, input, ({ ids, courier, tracking }, user) =>
+export async function advanceOrders(input: { ids: string[]; courier?: string; tracking?: string; expectedStatus?: OrderStatus; confirmPayment?: boolean }) {
+  if (hasBackend()) return teamMutation<number>("/orders/advance", input, "POST");
+  const schema = z.object({ ids, courier: z.enum(couriers).optional(), tracking: str(40).optional(), expectedStatus: z.enum(orderStatuses).optional(), confirmPayment: z.boolean().default(false) });
+  return run("orders", schema, input, ({ ids, courier, tracking, expectedStatus, confirmPayment }, user) =>
     mutate((db) => {
+      if (confirmPayment && ids.length !== 1) throw new UserError("Confirm the cash received for each order separately.");
       let n = 0;
       for (const id of ids) {
         const o = byId(db, id);
+        if (expectedStatus && o.status !== expectedStatus) throw new UserError(`${o.id} has already changed. Refresh the order before continuing.`);
         if (o.status === "pending") throw new UserError(`${o.id} is waiting for the owner's approval.`);
         const next = nextOf(o);
         if (!next) continue;
@@ -73,9 +87,9 @@ export async function advanceOrders(input: { ids: string[]; courier?: string; tr
           o.courier = { name: courier, ...(tracking && ids.length === 1 ? { tracking } : {}) };
         }
         stamp(o, next, user.name, next === "shipped" ? `${courier}${o.courier?.tracking ? ` · ${o.courier.tracking}` : ""}` : undefined);
-        // Cash on delivery: delivering settles whatever is still due.
         const paid = o.payments.reduce((m, p) => m + p.amount, 0);
-        if (next === "delivered" && paid < o.total) o.payments.push({ amount: o.total - paid, method: o.delivery.id === "pickup" ? "Cash at pickup" : "Cash on delivery", at: new Date().toISOString() });
+        if (confirmPayment && next !== "delivered") throw new UserError("Cash collection can be confirmed when the order is delivered.");
+        if (next === "delivered" && confirmPayment && paid < o.total) o.payments.push({ amount: o.total - paid, method: o.delivery.id === "pickup" ? "Cash at pickup" : "Cash on delivery", at: new Date().toISOString(), by: user.name });
         n++;
       }
       if (!n) throw new UserError("Those orders are already complete.");
@@ -87,11 +101,18 @@ export async function advanceOrders(input: { ids: string[]; courier?: string; tr
 
 /** Owner: hand orders to a team member. */
 export async function assignOrders(input: { ids: string[]; assignee: string }) {
+  if (hasBackend()) return teamMutation<null>("/orders/assign", input, "POST");
   return run("admin", z.object({ ids, assignee: idOf }), input, ({ ids, assignee }, user) =>
     mutate((db) => {
       const e = db.employees.find((x) => x.id === assignee && x.active && x.access.includes("orders"));
       if (assignee !== "admin" && !e) throw new UserError("Pick a team member who has access to orders.");
-      for (const id of ids) byId(db, id).assignee = assignee;
+      const orders = ids.map((id) => byId(db, id));
+      if (orders.some((order) => order.status === "cancelled" || order.status === "delivered")) throw new UserError("Completed and cancelled orders retain their original handler.");
+      for (const order of orders) {
+        if (order.assignee === assignee) continue;
+        order.assignee = assignee;
+        record(order, "assignment", user.name, `Assigned to ${e?.name ?? "the owner"}`);
+      }
       log(db, user.name, `assigned ${ids.length} order${ids.length > 1 ? "s" : ""} to ${e?.name ?? "themself"}`);
       return null;
     }),
@@ -99,6 +120,7 @@ export async function assignOrders(input: { ids: string[]; assignee: string }) {
 }
 
 export async function addOrderNote(input: { id: string; text: string }) {
+  if (hasBackend()) return teamMutation<null>(`/orders/${encodeURIComponent(input.id)}/notes`, input, "POST");
   return run("orders", z.object({ id: idOf, text: str(300, 1, "Note") }), input, ({ id, text }, user) =>
     mutate((db) => {
       const o = byId(db, id);
@@ -108,23 +130,41 @@ export async function addOrderNote(input: { id: string; text: string }) {
   );
 }
 
+export async function updateOrderTracking(input: { id: string; courier: string; tracking?: string }) {
+  if (hasBackend()) return teamMutation<null>(`/orders/${encodeURIComponent(input.id)}/tracking`, { courier: input.courier, tracking: input.tracking }, "PATCH");
+  return run("orders", z.object({ id: idOf, courier: z.enum(couriers), tracking: str(40).optional() }), input, ({ id, courier, tracking }, user) =>
+    mutate((db) => {
+      const order = byId(db, id);
+      if (order.delivery.id === "pickup" || (order.status !== "shipped" && order.status !== "delivered")) throw new UserError("Tracking can be edited after a courier shipment is dispatched.");
+      if (order.courier?.name === courier && (order.courier.tracking ?? "") === (tracking ?? "")) return null;
+      order.courier = { name: courier, ...(tracking ? { tracking } : {}) };
+      record(order, "tracking", user.name, tracking ? `${courier} · ${tracking}` : `${courier} · consignment number cleared`);
+      return null;
+    }),
+  );
+}
+
 export async function addPayment(input: { id: string; amount: number; method: string }) {
+  if (hasBackend()) return teamMutation<{ paymentIndex: number }>(`/orders/${encodeURIComponent(input.id)}/payments`, input, "POST");
   return run("orders", z.object({ id: idOf, amount: money.min(1, "Enter an amount."), method: str(40, 1, "Method") }), input, ({ id, amount, method }, user) =>
     mutate((db) => {
       const o = byId(db, id);
+      if (o.status === "pending" || o.status === "cancelled") throw new UserError("Payments require an approved, open invoice.");
       const due = o.total - o.payments.reduce((n, p) => n + p.amount, 0);
       if (amount > due) throw new UserError(`Only BDT ${due.toLocaleString("en-IN")} is due on this order.`);
-      o.payments.push({ amount, method, at: new Date().toISOString() });
+      o.payments.push({ amount, method, at: new Date().toISOString(), by: user.name });
       log(db, user.name, `recorded BDT ${amount.toLocaleString("en-IN")} (${method}) on ${o.id}`);
-      return null;
+      return { paymentIndex: o.payments.length - 1 };
     }),
   );
 }
 
 /** Deleting changes the books, so only the super admin can do it. */
 export async function deleteOrders(input: { ids: string[] }) {
-  return run("admin", z.object({ ids: z.array(idOf).min(1).max(500) }), input, ({ ids }, user) =>
+  if (hasBackend()) return teamMutation<null>("/orders/delete", input, "POST");
+  return run("admin", z.object({ ids }), input, ({ ids }, user) =>
     mutate((db) => {
+      if (db.orders.some((o) => ids.includes(o.id) && !o.sample && (o.status !== "pending" || o.payments.length))) throw new UserError("Approved and cancelled orders are retained in the order journal.");
       const before = db.orders.length;
       db.orders = db.orders.filter((o) => !ids.includes(o.id));
       log(db, user.name, `deleted ${before - db.orders.length} order(s)`);
@@ -134,10 +174,11 @@ export async function deleteOrders(input: { ids: string[] }) {
 }
 
 export async function clearCancelled() {
+  if (hasBackend()) return teamMutation<number>("/orders/clear-cancelled", undefined, "POST");
   return run("admin", z.null(), null, (_, user) =>
     mutate((db) => {
-      const n = db.orders.filter((o) => o.status === "cancelled").length;
-      db.orders = db.orders.filter((o) => o.status !== "cancelled");
+      const n = db.orders.filter((o) => o.status === "cancelled" && o.sample).length;
+      db.orders = db.orders.filter((o) => o.status !== "cancelled" || !o.sample);
       log(db, user.name, `cleared ${n} cancelled order(s)`);
       return n;
     }),
@@ -163,12 +204,14 @@ const newOrder = z.object({
 
 /** Manual order or invoice (phone, WhatsApp, Facebook, walk-in): optional discount, payment taken now, hand-over. */
 export async function createOrder(input: unknown) {
+  if (hasBackend()) return teamMutation<string>("/orders", input, "POST");
   return run("orders", newOrder, input, (d, user) =>
     mutate((db) => {
       const delivery = deliveryOptions.find((x) => x.id === d.delivery)!;
       const subtotal = d.lines.reduce((n, l) => n + l.price * l.qty, 0);
       if (d.discount > subtotal) throw new UserError("The discount can't be more than the items total.");
       const total = subtotal - d.discount + delivery.fee;
+      if (subtotal > 2_147_483_647 || total > 2_147_483_647) throw new UserError("This invoice exceeds the order limit.");
       if (d.paidNow > total) throw new UserError("The payment is more than the invoice total.");
       const now = new Date();
       const at = now.toISOString();
@@ -183,7 +226,7 @@ export async function createOrder(input: unknown) {
         lines: d.lines, subtotal, total, demo: false,
         ...(d.discount ? { discount: d.discount } : {}),
         status, source: d.source,
-        payments: d.paidNow ? [{ amount: d.paidNow, method: d.method || "Cash", at }] : [],
+        payments: d.paidNow ? [{ amount: d.paidNow, method: d.method || "Cash", at, by: user.name }] : [],
         history: [{ status: "confirmed" as const, at, by: user.name }, ...(status === "delivered" ? [{ status, at, by: user.name }] : [])],
       });
       log(db, user.name, `created ${d.handedOver || d.paidNow ? "invoice" : "order"} ${id}`);
@@ -202,6 +245,7 @@ const quoteSchema = z.object({
 });
 
 export async function createQuote(input: unknown) {
+  if (hasBackend()) return teamMutation<string>("/quotes", input, "POST");
   return run("orders", quoteSchema, input, (d, user) =>
     mutate((db) => {
       const n = Math.max(1000, ...db.quotes.map((q) => Number(q.id.slice(2)) || 0)) + 1;
@@ -214,10 +258,13 @@ export async function createQuote(input: unknown) {
 }
 
 export async function setQuoteStatus(input: { id: string; status: string }) {
-  return run("orders", z.object({ id: idOf, status: z.enum(["draft", "sent", "accepted"]) }), input, ({ id, status }, user) =>
+  if (hasBackend()) return teamMutation<null>(`/quotes/${encodeURIComponent(input.id)}`, input, "PATCH");
+  return run("admin", z.object({ id: idOf, status: z.enum(["draft", "approved", "sent", "accepted"]) }), input, ({ id, status }, user) =>
     mutate((db) => {
       const q = db.quotes.find((x) => x.id === id);
       if (!q) throw new UserError("That quotation no longer exists.");
+      if (q.status === status) return null;
+      if ({ draft: "approved", approved: "sent", sent: "accepted", accepted: undefined }[q.status] !== status) throw new UserError("Approve the quotation, send it, then record customer acceptance.");
       q.status = status;
       log(db, user.name, `marked quotation ${id} as ${status}`);
       return null;
@@ -226,11 +273,32 @@ export async function setQuoteStatus(input: { id: string; status: string }) {
 }
 
 export async function deleteQuote(input: { id: string }) {
-  return run("orders", z.object({ id: idOf }), input, ({ id }, user) =>
+  if (hasBackend()) return teamMutation<null>(`/quotes/${encodeURIComponent(input.id)}`, undefined, "DELETE");
+  return run("admin", z.object({ id: idOf }), input, ({ id }, user) =>
     mutate((db) => {
+      if (!db.quotes.some((q) => q.id === id && q.status === "draft")) throw new UserError("Only draft quotations can be deleted.");
       db.quotes = db.quotes.filter((q) => q.id !== id);
       log(db, user.name, `deleted quotation ${id}`);
       return null;
     }),
   );
+}
+
+const documentInput = z.object({ id: idOf, kind: z.enum(["invoice", "quotation", "receipt", "challan"]), paper: z.enum(["letter", "a4", "thermal"]).optional(), payment: z.number().int().nonnegative().optional() });
+
+export async function getOrderDocument(input: unknown) {
+  const parsed = documentInput.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Choose a valid document." } as const;
+  if (!hasBackend()) return run("orders", documentInput, input, () => null);
+  const { id, kind, paper = "letter", payment } = parsed.data;
+  const query = new URLSearchParams({ paper });
+  if (payment !== undefined) query.set("payment", String(payment));
+  return teamRequest<{ filename: string; content: string }>(`/documents/${kind}/${id}?${query}`);
+}
+
+export async function sendOrderDocument(input: unknown) {
+  const parsed = documentInput.pick({ id: true, kind: true }).safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Choose a valid document." } as const;
+  if (!hasBackend()) return { ok: false, error: "Connect the dashboard backend to send PDF attachments." } as const;
+  return teamMutation<{ sent: boolean; alreadySent: boolean }>(`/documents/${parsed.data.kind}/${parsed.data.id}/send`);
 }

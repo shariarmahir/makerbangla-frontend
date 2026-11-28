@@ -4,12 +4,11 @@ import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Icon } from "./icon";
 import { addPayment } from "@/lib/admin/actions/orders";
-import { mailto } from "@/lib/admin/pdf";
 import type { DashOrder } from "@/lib/admin/types";
 import { bdt, cn } from "@/lib/utils";
 import { Btn, download, input, Modal, toCsv, useAction } from "./kit";
 import type { PickProduct } from "./lines-editor";
-import { addressOf, challanNo, challanPdf, dueOf, invoiceNo, invoicePdf, paidOf, payState, receiptNo, receiptPdf, type PayState } from "./order-docs";
+import { addressOf, challanNo, dueOf, emailDocument, invoiceNo, paidOf, payState, receiptNo, OrderDocumentPreview, type DocumentRequest, type PayState } from "./order-docs";
 import { OrderForm, type KnownCustomer } from "./order-form";
 import { Avatar, Card, Empty, Pill, type PillTone } from "./ui";
 
@@ -41,11 +40,12 @@ function SearchBox({ value, set, placeholder }: { value: string; set: (s: string
 const match = (o: DashOrder, q: string) => !q || `${o.id} ${invoiceNo(o)} ${o.customer.name} ${o.customer.phone}`.toLowerCase().includes(q.trim().toLowerCase());
 
 /** Invoices, payment receipts and delivery challans in one place, plus "Create invoice" for counter or billed sales. */
-export function InvoicesManager({ orders, products, customers }: { orders: DashOrder[]; products: PickProduct[]; customers: KnownCustomer[] }) {
+export function InvoicesManager({ orders, products, customers, canEmail }: { orders: DashOrder[]; products: PickProduct[]; customers: KnownCustomer[]; canEmail: boolean }) {
   const params = useSearchParams();
   const [tab, setTab] = useState<"invoices" | "receipts" | "challans">("invoices");
   const [creating, setCreating] = useState(params.get("new") === "1");
   const [collect, setCollect] = useState<DashOrder | null>(null);
+  const [preview, setPreview] = useState<DocumentRequest | null>(null);
   const { pending, exec } = useAction();
 
   return (
@@ -58,12 +58,15 @@ export function InvoicesManager({ orders, products, customers }: { orders: DashO
             </button>
           ))}
         </div>
-        <Btn tone="primary" className="ml-auto" onClick={() => setCreating(true)}><Icon name="file-pen-line" className="size-4" /> Create invoice</Btn>
+        <div className="flex flex-wrap items-center gap-2 md:ml-auto">
+          <Btn onClick={() => setPreview({ kind: "letterhead" })}>Letterhead / pad</Btn>
+          <Btn tone="primary" onClick={() => setCreating(true)}><Icon name="file-pen-line" className="size-4" /> Create invoice</Btn>
+        </div>
       </div>
 
-      {tab === "invoices" && <Invoices orders={orders} onCollect={setCollect} />}
-      {tab === "receipts" && <Receipts orders={orders} />}
-      {tab === "challans" && <Challans orders={orders} />}
+      {tab === "invoices" && <Invoices orders={orders} onCollect={setCollect} onPreview={setPreview} canEmail={canEmail} />}
+      {tab === "receipts" && <Receipts orders={orders} onPreview={setPreview} />}
+      {tab === "challans" && <Challans orders={orders} onPreview={setPreview} />}
 
       <Modal open={creating} onOpenChange={setCreating} title="Create invoice" wide>
         <OrderForm mode="invoice" products={products} customers={customers} onDone={() => setCreating(false)} />
@@ -78,8 +81,11 @@ export function InvoicesManager({ orders, products, customers }: { orders: DashO
               const amount = Number(f.get("amount")), method = String(f.get("method"));
               const r = await exec(() => addPayment({ id: collect.id, amount, method }), "Payment recorded");
               if (!r.ok) return;
-              if (f.get("print") === "on") await receiptPdf({ ...collect, payments: [...collect.payments, { amount, method, at: new Date().toISOString() }] }, collect.payments.length);
               setCollect(null);
+              if (f.get("print") === "on") {
+                const order = { ...collect, payments: [...collect.payments, { amount, method, at: new Date().toISOString() }] };
+                setPreview({ kind: "receipt", order, payment: r.data.paymentIndex });
+              }
             }}
           >
             <p className="rounded-xl bg-soft px-3 py-2.5 text-[13px] font-bold text-ink">{collect.customer.name} · Total {bdt(collect.total)} · <span className="text-sale">Due {bdt(dueOf(collect))}</span></p>
@@ -87,16 +93,18 @@ export function InvoicesManager({ orders, products, customers }: { orders: DashO
               <input name="amount" type="number" min={1} max={dueOf(collect)} defaultValue={dueOf(collect)} required aria-label="Amount" className={cn(input, "flex-1")} />
               <select name="method" aria-label="Method" className={cn(input, "w-36")}>{["Cash", "bKash", "Nagad", "Rocket", "Bank transfer", "Card"].map((m) => <option key={m}>{m}</option>)}</select>
             </div>
-            <label className="flex items-center gap-2 text-[12.5px] font-bold text-ink"><input name="print" type="checkbox" defaultChecked className="size-4 accent-[var(--color-tile-navy)]" /> Download the receipt</label>
+            <label className="flex items-center gap-2 text-[12.5px] font-bold text-ink"><input name="print" type="checkbox" defaultChecked className="size-4 accent-[var(--color-tile-navy)]" /> Preview the receipt</label>
             <div className="flex justify-end gap-2"><Btn onClick={() => setCollect(null)}>Cancel</Btn><Btn type="submit" tone="primary" disabled={pending}><Icon name="circle-dollar-sign" className="size-4" /> Record payment</Btn></div>
           </form>
         )}
       </Modal>
+      <OrderDocumentPreview document={preview} onClose={() => setPreview(null)} />
     </div>
   );
 }
 
-function Invoices({ orders, onCollect }: { orders: DashOrder[]; onCollect: (o: DashOrder) => void }) {
+function Invoices({ orders, onCollect, onPreview, canEmail }: { orders: DashOrder[]; onCollect: (o: DashOrder) => void; onPreview: (document: DocumentRequest) => void; canEmail: boolean }) {
+  const { exec, pending } = useAction();
   const [state, setState] = useState<PayState | "all">("all");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(0);
@@ -146,16 +154,12 @@ function Invoices({ orders, onCollect }: { orders: DashOrder[]; onCollect: (o: D
                     <td className="text-right">
                       <span className="inline-flex flex-wrap justify-end gap-1">
                         {dueOf(o) > 0 && <Btn size="sm" tone="accent" onClick={() => onCollect(o)}><Icon name="circle-dollar-sign" className="size-3.5" /> Collect</Btn>}
-                        <Btn size="sm" tone="soft" onClick={() => invoicePdf(o)}><Icon name="file-text" className="size-3.5" /> PDF</Btn>
-                        {o.payments.length > 0 && <Btn size="sm" tone="soft" onClick={() => receiptPdf(o)} aria-label="Receipt PDF"><Icon name="receipt-text" className="size-3.5" /></Btn>}
-                        {o.customer.email && (
-                          <a
-                            href={mailto(o.customer.email, `Invoice ${invoiceNo(o)} from Makerbangla`, `Dear ${o.customer.name},\n\nPlease find invoice ${invoiceNo(o)} for order ${o.id} attached.\nTotal: ${bdt(o.total)}\nPaid: ${bdt(paidOf(o))}\nDue: ${bdt(dueOf(o))}\n\nThank you,\nMakerbangla`)}
-                            aria-label={`Email ${invoiceNo(o)}`}
-                            className="grid size-8 place-items-center rounded-xl bg-soft text-tile-navy hover:bg-tile-sky/60"
-                          >
-                            <Icon name="mail-check" className="size-3.5" />
-                          </a>
+                        <Btn size="sm" tone="soft" onClick={() => onPreview({ kind: "invoice", order: o })}>View invoice</Btn>
+                        {o.payments.length > 0 && <Btn size="sm" tone="soft" onClick={() => onPreview({ kind: "receipt", order: o })}>View receipt</Btn>}
+                        {canEmail && o.customer.email && o.status !== "cancelled" && !o.demo && !o.sample && (
+                          <Btn size="sm" tone="soft" disabled={pending} onClick={() => exec(() => emailDocument("invoice", o.id))} aria-label={`Email ${invoiceNo(o)} to ${o.customer.email}`}>
+                            <Icon name="mail-check" className="size-3.5" /> Email PDF
+                          </Btn>
                         )}
                       </span>
                     </td>
@@ -171,7 +175,7 @@ function Invoices({ orders, onCollect }: { orders: DashOrder[]; onCollect: (o: D
   );
 }
 
-function Receipts({ orders }: { orders: DashOrder[] }) {
+function Receipts({ orders, onPreview }: { orders: DashOrder[]; onPreview: (document: DocumentRequest) => void }) {
   const [q, setQ] = useState("");
   const [page, setPage] = useState(0);
   const all = useMemo(() => orders.flatMap((o) => o.payments.map((p, i) => ({ o, p, i }))).sort((a, b) => b.p.at.localeCompare(a.p.at)), [orders]);
@@ -199,7 +203,7 @@ function Receipts({ orders }: { orders: DashOrder[] }) {
                 <span className="text-[11.5px] text-subtle">{day(p.at)} · {p.method} · order {o.id}</span>
               </span>
               <b className="text-[14px] text-tile-navy tabular-nums">{bdt(p.amount)}</b>
-              <Btn size="sm" tone="soft" onClick={() => receiptPdf(o, i)}><Icon name="download" className="size-3.5" /> PDF</Btn>
+              <Btn size="sm" tone="soft" onClick={() => onPreview({ kind: "receipt", order: o, payment: i })}>View receipt</Btn>
             </li>
           ))}
         </ul>
@@ -209,7 +213,7 @@ function Receipts({ orders }: { orders: DashOrder[] }) {
   );
 }
 
-function Challans({ orders }: { orders: DashOrder[] }) {
+function Challans({ orders, onPreview }: { orders: DashOrder[]; onPreview: (document: DocumentRequest) => void }) {
   const [q, setQ] = useState("");
   const [page, setPage] = useState(0);
   const list = orders.filter((o) => o.delivery.id !== "pickup" && ["confirmed", "packed", "shipped", "delivered"].includes(o.status) && match(o, q));
@@ -234,7 +238,7 @@ function Challans({ orders }: { orders: DashOrder[] }) {
                 <span className="block truncate text-subtle">{addressOf(o) || o.delivery.label}</span>
                 <span className="text-[11.5px] font-bold text-ink">{o.lines.reduce((n, l) => n + l.qty, 0)} items · {o.delivery.label}</span>
               </span>
-              <Btn size="sm" tone="soft" onClick={() => challanPdf(o)}><Icon name="download" className="size-3.5" /> PDF</Btn>
+              <Btn size="sm" tone="soft" onClick={() => onPreview({ kind: "challan", order: o })}>View challan</Btn>
             </li>
           ))}
         </ul>

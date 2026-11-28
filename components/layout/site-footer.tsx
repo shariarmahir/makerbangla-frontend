@@ -15,7 +15,7 @@ async function buildYear() {
 
 const heading = "border-b border-tile-midnight/15 pb-2 text-xs font-black tracking-[0.12em] text-tile-midnight uppercase";
 const link = "inline-flex min-h-8 items-center gap-2 rounded-sm text-sm leading-snug font-medium text-ink hover:text-brand-strong hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-strong";
-const footerContent = "mx-auto max-w-[90rem] px-[clamp(1.25rem,4vw,5rem)]";
+const footerContent = "mx-auto max-w-[90rem] px-[clamp(1.25rem,4vw,5rem)] 2xl:max-w-[1600px] 2xl:px-10";
 const learnLinks = [
   { href: "/learn", label: "Learning Hub" },
   { href: "/learn/engineering-lab", label: "CircuitForge" },

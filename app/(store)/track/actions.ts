@@ -2,6 +2,7 @@
 
 import { headers } from "next/headers";
 import { readDb } from "@/lib/admin/db";
+import { backendRequest, hasBackend } from "@/lib/backend";
 import { statusLabel, type OrderStatus } from "@/lib/admin/types";
 import { normalizeBdPhone } from "@/lib/order";
 import { clientIp, limiter } from "@/lib/rate-limit";
@@ -28,6 +29,10 @@ const siteWide = limiter("track-all", 600, 10 * 60_000);
 export async function trackOrder(_: TrackState, form: FormData): Promise<TrackState> {
   const id = String(form.get("id") ?? "").trim().toUpperCase().slice(0, 24);
   const phoneRaw = String(form.get("phone") ?? "").slice(0, 20);
+  if (hasBackend()) {
+    const result = await backendRequest<Tracked>("/track", { body: { id, phone: phoneRaw } });
+    return result.ok ? { id, phone: phoneRaw, order: result.data } : { id, phone: phoneRaw, error: result.error };
+  }
   if (!hits.take(clientIp(await headers())) || !siteWide.take("all")) return { id, phone: phoneRaw, error: "Too many lookups. Please try again in a few minutes." };
 
   const phone = normalizeBdPhone(phoneRaw);

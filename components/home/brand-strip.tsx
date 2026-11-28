@@ -23,7 +23,7 @@ function Row({ hidden }: { hidden?: boolean }) {
 
 export function BrandStrip() {
   return (
-    <section aria-label="Brands we stock" className="reveal py-10 sm:py-14">
+    <section data-ruler-label="Brands" aria-label="Brands we stock" className="reveal py-10 sm:py-14">
       <div className="group relative overflow-hidden mask-x-from-92% mask-x-to-100%">
         <div className="flex w-max items-center py-2 animate-marquee group-hover:[animation-play-state:paused] motion-reduce:animate-none">
           <Row />

@@ -2,8 +2,9 @@ import { Ring, Sparkline } from "@/components/dashboard/charts";
 import { OrdersManager } from "@/components/dashboard/orders-manager";
 import { palette } from "@/components/dashboard/palette";
 import { Kpi, PageHeader } from "@/components/dashboard/ui";
-import { requireUser } from "@/lib/admin/auth";
-import { readDb } from "@/lib/admin/db";
+import { canAccess, requireUser } from "@/lib/admin/auth";
+import { hasBackend } from "@/lib/backend";
+import { orderWorkspace } from "@/lib/admin/action";
 import { DAY, dayKey, dueOf, paidOf, requestNow } from "@/lib/admin/metrics";
 import { bdt } from "@/lib/utils";
 
@@ -13,7 +14,7 @@ const ago = (ms: number) => (ms < 3_600_000 ? `${Math.max(1, Math.round(ms / 60_
 
 export default async function OrdersPage() {
   const user = await requireUser("orders");
-  const db = await readDb();
+  const db = await orderWorkspace();
   const now = await requestNow();
   const today = dayKey(now);
   const live = db.orders.filter((o) => o.status !== "cancelled");
@@ -23,7 +24,6 @@ export default async function OrdersPage() {
   const oldest = fresh.reduce((m, o) => Math.min(m, Date.parse(o.createdAt)), now);
   const packed = db.orders.filter((o) => o.status === "packed").length, onWay = db.orders.filter((o) => o.status === "shipped").length;
   const billed = live.reduce((n, o) => n + o.total, 0), collected = live.reduce((n, o) => n + paidOf(o), 0);
-  const team = [{ id: "admin", name: db.profile.name, photo: db.profile.photo }, ...db.employees.filter((e) => e.active && e.access.includes("orders")).map((e) => ({ id: e.id, name: e.name, photo: e.photo }))];
 
   return (
     <>
@@ -40,11 +40,13 @@ export default async function OrdersPage() {
       </div>
       <OrdersManager
         isAdmin={user.role === "admin"}
+        canEmail={hasBackend() && canAccess(user, "documents")}
+        canAssignTasks={canAccess(user, "taskAssignment")}
         me={user.id}
-        team={team}
+        team={db.team}
         orders={db.orders}
         quotes={db.quotes}
-        products={db.products.filter((p) => p.active).map((p) => ({ slug: p.slug, name: p.name, sku: p.sku, price: p.price, stock: p.stock }))}
+        products={db.products}
       />
     </>
   );

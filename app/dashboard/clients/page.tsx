@@ -5,22 +5,20 @@ import { Avatar, Card, Kpi, PageHeader, Table } from "@/components/dashboard/ui"
 import { requireUser } from "@/lib/admin/auth";
 import { readDb } from "@/lib/admin/db";
 import { bySource, customers, DAY, requestNow, sourceLabel, traffic } from "@/lib/admin/metrics";
-import { leadSources, leadStatuses } from "@/lib/admin/types";
+import { leadSources, leadStatuses, type Lead } from "@/lib/admin/types";
+import { teamData } from "@/lib/admin/action";
+import { hasBackend } from "@/lib/backend";
 import { bdt } from "@/lib/utils";
 
 export const metadata = { title: "Clients & leads" };
 
 export default async function ClientsPage() {
   await requireUser("clients");
-  const db = await readDb();
-  const now = await requestNow();
-  const strip = ({ labels, visits, views, totalVisits, totalViews, returning, sources, countries }: ReturnType<typeof traffic>) => ({ labels, visits, views, totalVisits, totalViews, returning, sources, countries });
-  const ranges = { "7": strip(traffic(db, now, 7)), "30": strip(traffic(db, now, 30)), "90": strip(traffic(db, now, 90)) };
-  const people = customers(db);
-  const leads = db.leads;
+  const { leads, people, channels, recentOrders, ranges } = hasBackend()
+    ? await teamData<{ leads: Lead[]; people: ReturnType<typeof customers>; channels: ReturnType<typeof bySource>; recentOrders: number; ranges: Record<"7" | "30" | "90", ReturnType<typeof traffic>> }>("/client-workspace")
+    : await localWorkspace();
   const won = leads.filter((l) => l.status === "won");
   const t30 = ranges["30"];
-  const channels = bySource(db, now - 90 * DAY);
   const leadBySource = leadSources.map((s) => leads.filter((l) => l.source === s).length);
 
   return (
@@ -31,7 +29,7 @@ export default async function ClientsPage() {
           <Kpi icon="user-round-check" label="Customers" value={String(people.length)} tone="blue" foot={`${people.filter((p) => p.orders > 1).length} ordered more than once`} />
           <Kpi icon="circle-gauge" label="Open leads" value={String(leads.filter((l) => !["won", "lost"].includes(l.status)).length)} tone="yellow" foot={`${leads.filter((l) => !l.approved).length} waiting for approval`} />
           <Kpi icon="sparkles" label="Lead win rate" value={`${leads.length ? Math.round((won.length / leads.length) * 100) : 0}%`} tone="navy" foot={`${bdt(won.reduce((n, l) => n + (l.value ?? 0), 0))} won`} />
-          <Kpi icon="map-pin" label="Visit → order" value={`${t30.totalVisits ? ((db.orders.filter((o) => Date.parse(o.createdAt) > now - 30 * DAY).length / t30.totalVisits) * 100).toFixed(1) : "0"}%`} tone="coral" foot="last 30 days" />
+          <Kpi icon="map-pin" label="Visit → order" value={`${t30.totalVisits ? ((recentOrders / t30.totalVisits) * 100).toFixed(1) : "0"}%`} tone="coral" foot="last 30 days" />
         </div>
 
         <TrafficPanel ranges={ranges} />
@@ -67,4 +65,16 @@ export default async function ClientsPage() {
       </div>
     </>
   );
+}
+
+async function localWorkspace() {
+  const db = await readDb();
+  const now = await requestNow();
+  return {
+    leads: db.leads,
+    people: customers(db),
+    channels: bySource(db, now - 90 * DAY),
+    recentOrders: db.orders.filter((order) => Date.parse(order.createdAt) > now - 30 * DAY).length,
+    ranges: { 7: traffic(db, now, 7), 30: traffic(db, now, 30), 90: traffic(db, now, 90) },
+  };
 }

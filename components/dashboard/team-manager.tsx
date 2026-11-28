@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { X } from "lucide-react";
 import { Icon } from "./icon";
-import { decideLeave, deleteEmployee, resetEmployeePassword, saveEmployee, setEmployeeActive } from "@/lib/admin/actions/people";
+import { decideLeave, deleteEmployee, resetEmployeePassword, saveEmployee, setCustomerAccountStatus, setEmployeeActive } from "@/lib/admin/actions/people";
 import { sections, type Leave, type Section } from "@/lib/admin/types";
 import { cn } from "@/lib/utils";
 import { ImagePicker } from "./image-picker";
@@ -12,8 +12,49 @@ import { Btn, ConfirmButton, Field, input, Modal, toast, useAction } from "./kit
 import { Avatar, Card, Empty, Pill } from "./ui";
 
 export type Member = { id: string; username: string; name: string; designation: string; email: string; phone: string; photo?: string; access: Section[]; active: boolean; lastLogin?: string; open: number; done: number; waiting: number; declined: number; sample?: boolean };
+export type CustomerAccount = { id: string; name: string; email: string; path: string; active: boolean; createdAt: string };
 
 const ago = (iso?: string) => (iso ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Dhaka" }) : "Never signed in");
+
+export function CustomerAccounts({ accounts }: { accounts: CustomerAccount[] }) {
+  const { pending, exec } = useAction();
+  const [suspending, setSuspending] = useState<CustomerAccount | null>(null);
+  if (!accounts.length) return <Empty>No customer accounts match this view.</Empty>;
+  return (
+    <>
+      <ul className="divide-y divide-line">
+        {accounts.map((account) => (
+          <li key={account.id} className="flex flex-wrap items-center gap-3 py-3">
+            <Avatar name={account.name} size={34} />
+            <div className="min-w-[9rem] flex-1">
+              <p className="break-words text-sm font-black text-ink">{account.name}</p>
+              <p className="break-all text-xs text-subtle">{account.email}</p>
+            </div>
+            <p className="text-xs text-subtle"><span className="capitalize">{account.path}</span> · Joined {new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "Asia/Dhaka" }).format(new Date(account.createdAt))}</p>
+            <Pill tone={account.active ? "delivered" : "cancelled"}>{account.active ? "Active" : "Suspended"}</Pill>
+            <Btn size="sm" tone="soft" disabled={pending} onClick={() => account.active
+              ? setSuspending(account)
+              : exec(() => setCustomerAccountStatus({ id: account.id, active: true }), "Customer access restored")}>
+              {account.active ? "Suspend" : "Restore access"}
+            </Btn>
+          </li>
+        ))}
+      </ul>
+      <Modal open={suspending !== null} onOpenChange={(open) => !open && setSuspending(null)} title="Suspend customer access">
+        {suspending && <div className="space-y-4">
+          <p className="text-sm text-subtle">{suspending.name} will be signed out of all devices, and their public portfolio will be hidden while the account is suspended.</p>
+          <div className="flex justify-end gap-2">
+            <Btn onClick={() => setSuspending(null)}>Cancel</Btn>
+            <Btn tone="primary" disabled={pending} onClick={async () => {
+              const result = await exec(() => setCustomerAccountStatus({ id: suspending.id, active: false }), "Customer account suspended");
+              if (result.ok) setSuspending(null);
+            }}>Suspend account</Btn>
+          </div>
+        </div>}
+      </Modal>
+    </>
+  );
+}
 
 /** Team: create accounts (username + one-time password), set access, reset passwords, pause or remove, approve leave. */
 export function TeamManager({ members, leaves }: { members: Member[]; leaves: (Leave & { name: string; photo?: string })[] }) {
@@ -144,14 +185,14 @@ function MemberForm({ m, pending, onSave, onCancel }: { m: Partial<Member>; pend
         <legend className="mb-2 text-[11.5px] font-black tracking-wide text-subtle uppercase">Access</legend>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {(Object.keys(sections) as Section[]).map((s) => (
-            <label key={s} className={cn("flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2.5 text-[12.5px] font-bold ring-1 transition-colors", access.includes(s) ? "bg-tile-navy text-tile-yellow ring-tile-navy" : "bg-white text-ink ring-line hover:bg-soft")}>
+            <label key={s} className={cn("flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2.5 text-[12.5px] font-bold ring-1 transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand", access.includes(s) ? "bg-tile-navy text-tile-yellow ring-tile-navy" : "bg-white text-ink ring-line hover:bg-soft")}>
               <input type="checkbox" checked={access.includes(s)} onChange={() => setAccess((a) => (a.includes(s) ? a.filter((x) => x !== s) : [...a, s]))} className="sr-only" />
               <Icon name="check" className={cn("size-3.5", !access.includes(s) && "opacity-0")} />
               {sections[s]}
             </label>
           ))}
         </div>
-        <p className="mt-2 text-[11.5px] text-subtle">Everyone gets their own tasks, calendar, leave and chat. Team settings stay with the super admin.</p>
+        <p className="mt-2 text-[11.5px] text-subtle">Team members can respond to their assignments. Grant Create and assign tasks to a team member who needs to assign work. Submission approval stays with the owner.</p>
       </fieldset>
       <div className="flex justify-end gap-2 sm:col-span-2">
         <Btn onClick={onCancel}>Cancel</Btn>

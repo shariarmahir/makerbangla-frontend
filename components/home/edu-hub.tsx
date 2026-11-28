@@ -16,7 +16,7 @@ export function EduHub() {
     { icon: Layers, value: products.length, label: "Lab-ready parts" },
   ];
   return (
-    <section aria-label="Education Hub" className="container-x reveal grid gap-5 py-10 sm:py-12 lg:grid-cols-[1.3fr_1fr]">
+    <section data-ruler-label="Learn" aria-label="Education Hub" className="container-x reveal grid gap-5 py-10 sm:py-12 lg:grid-cols-[1.3fr_1fr]">
       {/* Education Hub */}
       <div className="relative isolate flex flex-col overflow-hidden rounded-[26px] bg-tile-navy p-6 text-white sm:p-9">
         <span aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(rgb(255_255_255/0.05)_1px,transparent_1px),linear-gradient(90deg,rgb(255_255_255/0.05)_1px,transparent_1px)] bg-size-[28px_28px]" />

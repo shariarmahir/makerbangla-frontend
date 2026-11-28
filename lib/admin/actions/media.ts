@@ -6,6 +6,8 @@ import sharp from "sharp";
 import { assertUser } from "../auth";
 import { dataDir } from "../db";
 import type { Result } from "../action";
+import { teamRequest } from "../action";
+import { hasBackend } from "@/lib/backend";
 
 // Not exported: every export of a "use server" file becomes a callable endpoint.
 const mediaDir = async () => {
@@ -19,6 +21,7 @@ const mediaDir = async () => {
  * re-encoded to WebP (max 1600 px), so only clean pixels are stored — no scripts, EXIF or polyglot files.
  */
 export async function uploadImage(form: FormData): Promise<Result<string>> {
+  if (hasBackend()) return teamRequest<string>("/media", { body: form });
   try {
     await assertUser();
     const file = form.get("file");

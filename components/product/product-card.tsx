@@ -53,6 +53,7 @@ export function ProductCard({ product, className, sizes = "(min-width:1280px) 30
           bottom of the frame and dissolves into the card colour. */}
       <Link href={href} tabIndex={-1} aria-hidden className="relative -mt-8 block aspect-[1/0.84]">
         <ProductVisual
+          image={product.image}
           slug={product.slug}
           alt={product.name}
           sizes={sizes}

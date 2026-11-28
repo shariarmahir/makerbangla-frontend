@@ -20,8 +20,7 @@ const columns: Record<TaskStatus, { label: string; dot: string; head: string }> 
 };
 export const priorityTone: Record<Task["priority"], PillTone> = { low: "neutral", normal: "confirmed", important: "pending", emergency: "warn" };
 
-/** Kanban board. Staff accept what they're given, move their own tasks and submit them for review; the super admin assigns and approves. */
-export function TasksBoard({ tasks, people, me, isAdmin, today }: { tasks: Task[]; people: Person[]; me: string; isAdmin: boolean; today: string }) {
+export function TasksBoard({ tasks, people, me, isAdmin, canAssign = isAdmin, today }: { tasks: Task[]; people: Person[]; me: string; isAdmin: boolean; canAssign?: boolean; today: string }) {
   const { pending, exec } = useAction();
   const [edit, setEdit] = useState<Partial<Task> | null>(null);
   const [submit, setSubmit] = useState<Task | null>(null);
@@ -40,19 +39,19 @@ export function TasksBoard({ tasks, people, me, isAdmin, today }: { tasks: Task[
 
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <Btn tone="primary" onClick={() => setEdit({ priority: "normal", assignee: isAdmin ? "admin" : me })}><Icon name="plus" className="size-4" /> {isAdmin ? "Assign task" : "New task"}</Btn>
-        {isAdmin && (
+      {canAssign && <div className="mb-4 flex flex-wrap items-center gap-2">
+        <Btn tone="primary" onClick={() => setEdit({ priority: "normal" })}>Assign task</Btn>
+        {people.length > 1 && (
           <select value={who} onChange={(e) => setWho(e.target.value)} aria-label="Filter by person" className={cn(input, "w-auto min-w-44 bg-white")}>
             <option value="all">Everyone</option>
             {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         )}
-        {isAdmin && declined.length > 0 && <span className="rounded-full bg-tile-coral px-3 py-1.5 text-[12px] font-black text-white">{declined.length} declined — reassign them</span>}
+        {declined.length > 0 && <Pill tone="cancelled">{declined.length} declined</Pill>}
         {shown.some((t) => t.status === "done") && isAdmin && (
           <ConfirmButton label="Clear done" confirm="Clear all done" onConfirm={() => exec(() => deleteTasks({ ids: shown.filter((t) => t.status === "done").map((t) => t.id) }), "Done tasks cleared")} className="ml-auto" />
         )}
-      </div>
+      </div>}
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {taskStatuses.map((s) => {
@@ -68,21 +67,23 @@ export function TasksBoard({ tasks, people, me, isAdmin, today }: { tasks: Task[
                 {list.length === 0 && <li className="rounded-xl border border-dashed border-line py-6 text-center text-[12px] font-semibold text-subtle">Nothing here</li>}
                 {list.map((t) => {
                   const p = person(t.assignee);
+                  const assignedBy = t.createdBy !== t.assignee ? people.find((member) => member.id === t.createdBy) : undefined;
                   const late = t.due && t.due < today && t.status !== "done";
                   const mine = isAdmin || t.assignee === me;
                   const waiting = t.response === "pending";
                   const answer = !isAdmin && waiting && t.assignee === me;
-                  const canDelete = isAdmin || t.createdBy === me;
+                  const canEdit = isAdmin || (canAssign && t.createdBy === me && s === "todo" && t.response !== "accepted");
+                  const canMove = mine && !waiting && t.response !== "declined" && (isAdmin || (s !== "review" && s !== "done"));
                   return (
-                    <li key={t.id} data-anim className={cn("dash-rise rounded-2xl bg-white p-3 ring-1 ring-line transition-shadow hover:shadow-[0_14px_28px_-20px_rgb(14_31_77/0.6)]", t.priority === "emergency" && "ring-2 ring-tile-coral/60", t.response === "declined" && "bg-tile-coral/5 ring-tile-coral/50")}>
+                    <li key={t.id} className={cn("rounded-xl border border-line bg-white p-3", t.priority === "emergency" && "border-tile-coral/60", t.response === "declined" && "bg-tile-coral/5")}>
                       <div className="flex items-center gap-1.5">
                         <Pill tone={priorityTone[t.priority]}>{t.priority === "emergency" && <Icon name="flame" className="size-3" />}{t.priority}</Pill>
                         {waiting && <Pill tone="confirmed">{answer ? "New for you" : "Awaiting answer"}</Pill>}
                         {t.response === "declined" && <Pill tone="cancelled">Declined</Pill>}
-                        {mine && !answer && <button onClick={() => setEdit(t)} aria-label="Edit task" className="ml-auto grid size-7 place-items-center rounded-lg text-subtle hover:bg-soft hover:text-ink"><Icon name="file-pen-line" className="size-3.5" /></button>}
+                        {canEdit && <Btn size="sm" tone="ghost" onClick={() => setEdit(t)} aria-label={`Edit ${t.title}`} className="ml-auto">Edit</Btn>}
                       </div>
                       <p className="mt-2 text-[13px] leading-snug font-black text-ink">{t.title}</p>
-                      {t.detail && <p className="mt-1 line-clamp-3 text-[12px] leading-snug text-subtle">{t.detail}</p>}
+                      {t.detail && <p className="mt-1 whitespace-pre-wrap break-words text-[12px] leading-snug text-subtle">{t.detail}</p>}
                       {t.orderId && <p className="mt-1.5 flex items-center gap-1 text-[11.5px] font-black text-tile-navy"><Icon name="cart" className="size-3.5 text-brand" />{t.orderId}</p>}
                       {t.response === "declined" && t.declineReason && <p className="mt-2 rounded-lg bg-tile-coral/10 px-2 py-1.5 text-[11.5px] leading-snug text-sale"><b>Reason:</b> {t.declineReason}</p>}
                       {t.submission && <p className="mt-2 rounded-lg bg-tile-butter/50 px-2 py-1.5 text-[11.5px] leading-snug text-tile-navy"><b>Submitted:</b> {t.submission}</p>}
@@ -91,18 +92,22 @@ export function TasksBoard({ tasks, people, me, isAdmin, today }: { tasks: Task[
                         <span className="min-w-0 flex-1 truncate text-[11.5px] font-bold text-subtle">{p.name}</span>
                         {t.due && <span className={cn("flex items-center gap-1 text-[11px] font-bold", late ? "text-sale" : "text-subtle")}><Icon name="calendar-days" className="size-3" />{t.due.slice(5).replace("-", "/")}</span>}
                       </div>
+                      {assignedBy && <p className="mt-1 text-[11px] text-subtle">Assigned by {assignedBy.name}</p>}
                       {answer ? (
                         <TaskAnswer task={t} exec={exec} pending={pending} onDecline={() => setDecline(t)} className="mt-2.5 border-t border-line pt-2.5" />
                       ) : (
-                        mine && (
-                          <div className="mt-2.5 flex items-center gap-1 border-t border-line pt-2.5">
-                            <Btn size="icon" tone="soft" aria-label="Move back" disabled={pending || s === "todo" || (!isAdmin && t.response === "declined")} onClick={() => move(t, -1)}><Icon name="chevron-left" className="size-4" /></Btn>
-                            {s === "doing" && !isAdmin ? (
-                              <Btn size="sm" tone="accent" onClick={() => setSubmit(t)} className="flex-1"><Icon name="send" className="size-3.5" /> Submit</Btn>
-                            ) : (
-                              <Btn size="icon" tone="soft" aria-label="Move forward" disabled={pending || s === "done" || (s === "review" && !isAdmin && t.createdBy !== me) || (!isAdmin && t.response === "declined")} onClick={() => move(t, 1)}><Icon name="chevron-right" className="size-4" /></Btn>
-                            )}
-                            {canDelete && <ConfirmButton size="icon" label="Delete task" onConfirm={() => exec(() => deleteTasks({ ids: [t.id] }), "Task deleted")} className="ml-auto" />}
+                        (canMove || isAdmin) && (
+                          <div className="mt-2.5 flex flex-wrap items-center gap-1 border-t border-line pt-2.5">
+                            {isAdmin && s === "review" ? <>
+                              <Btn size="sm" tone="soft" disabled={pending} onClick={() => exec(() => moveTask({ id: t.id, status: "doing" }), "Task returned to employee")}>Return</Btn>
+                              <Btn size="sm" tone="accent" disabled={pending} onClick={() => exec(() => moveTask({ id: t.id, status: "done" }), "Submission approved")}>Approve</Btn>
+                            </> : canMove && <>
+                              {s === "todo" && <Btn size="sm" tone="soft" disabled={pending} onClick={() => move(t, 1)}>Start</Btn>}
+                              {s === "doing" && <Btn size="sm" tone="ghost" disabled={pending} onClick={() => move(t, -1)}>Move to to-do</Btn>}
+                              {s === "doing" && <Btn size="sm" tone="accent" disabled={pending} onClick={() => move(t, 1)}>{isAdmin ? "Move to review" : "Submit work"}</Btn>}
+                              {s === "done" && <Btn size="sm" tone="soft" disabled={pending} onClick={() => move(t, -1)}>Reopen</Btn>}
+                            </>}
+                            {isAdmin && <ConfirmButton size="icon" label="Delete task" onConfirm={() => exec(() => deleteTasks({ ids: [t.id] }), "Task deleted")} className="ml-auto" />}
                           </div>
                         )
                       )}
@@ -115,8 +120,8 @@ export function TasksBoard({ tasks, people, me, isAdmin, today }: { tasks: Task[
         })}
       </div>
 
-      <Modal open={!!edit} onOpenChange={(o) => !o && setEdit(null)} title={edit?.id ? "Edit task" : isAdmin ? "Assign a task" : "New task"}>
-        {edit && <TaskForm task={edit} people={people} isAdmin={isAdmin} me={me} onDone={() => setEdit(null)} />}
+      <Modal open={canAssign && !!edit} onOpenChange={(o) => !o && setEdit(null)} title={edit?.id ? "Edit task" : "Assign task"}>
+        {canAssign && edit && <TaskForm task={edit} people={people} isAdmin={isAdmin} me={me} onDone={() => setEdit(null)} />}
       </Modal>
       <Modal open={!!decline} onOpenChange={(o) => !o && setDecline(null)} title="Decline task">
         {decline && <DeclineForm task={decline} onDone={() => setDecline(null)} />}
@@ -149,6 +154,8 @@ export function TasksBoard({ tasks, people, me, isAdmin, today }: { tasks: Task[
 /** Create or edit a task. Used by the board, Team (assign to a member) and order details (task about an order). */
 export function TaskForm({ task, people, isAdmin, me, onDone }: { task: Partial<Task>; people: Person[]; isAdmin: boolean; me: string; onDone: () => void }) {
   const { pending, exec } = useAction();
+  const assignees = isAdmin ? people : people.filter((person) => person.id !== "admin");
+  const chosenAssignee = assignees.some((person) => person.id === task.assignee) ? task.assignee : "";
   return (
     <form
       className="grid gap-3 sm:grid-cols-2"
@@ -159,7 +166,7 @@ export function TaskForm({ task, people, isAdmin, me, onDone }: { task: Partial<
         if (r.ok) onDone();
       }}
     >
-      <Field label="Task" className="sm:col-span-2"><input name="title" required maxLength={140} defaultValue={task.title} className={input} /></Field>
+      <Field label="Task" className="sm:col-span-2"><input name="title" required minLength={3} maxLength={140} defaultValue={task.title} className={input} /></Field>
       <Field label="Details" className="sm:col-span-2"><textarea name="detail" maxLength={600} defaultValue={task.detail} className={textarea} /></Field>
       <Field label="Priority">
         <select name="priority" defaultValue={task.priority ?? "normal"} className={input}>
@@ -167,19 +174,16 @@ export function TaskForm({ task, people, isAdmin, me, onDone }: { task: Partial<
         </select>
       </Field>
       <Field label="Due date"><input name="due" type="date" defaultValue={task.due} className={input} /></Field>
-      {isAdmin ? (
-        <Field label="Assign to" className="sm:col-span-2" hint="Team members get a notification and accept or decline with a reason.">
-          <select name="assignee" defaultValue={task.assignee} className={input}>
-            {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
-        </Field>
-      ) : (
-        <input type="hidden" name="assignee" value={me} />
-      )}
+      <Field label="Assign to" className="sm:col-span-2" hint="The assignee can accept or decline the task.">
+        <select name="assignee" defaultValue={chosenAssignee} required className={input}>
+          <option value="" disabled>Select a team member</option>
+          {assignees.map((p) => <option key={p.id} value={p.id}>{p.name}{p.id === me ? " (you)" : ""}</option>)}
+        </select>
+      </Field>
       {task.orderId && <p className="flex items-center gap-1.5 text-[12px] font-bold text-tile-navy sm:col-span-2"><Icon name="cart" className="size-3.5 text-brand" /> Linked to order {task.orderId}</p>}
       <div className="flex justify-end gap-2 sm:col-span-2">
         <Btn onClick={onDone}>Cancel</Btn>
-        <Btn type="submit" tone="primary" disabled={pending}><Icon name="send" className="size-4" /> {task.id ? "Save task" : "Send task"}</Btn>
+        <Btn type="submit" tone="primary" disabled={pending || !assignees.length}>{task.id ? "Save task" : "Assign task"}</Btn>
       </div>
     </form>
   );

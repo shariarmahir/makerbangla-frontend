@@ -1,12 +1,14 @@
 "use server";
 
+import { hasBackend } from "@/lib/backend";
+
 import { updateTag } from "next/cache";
 import { z } from "zod";
 import { productVisual } from "@/lib/catalog";
 import { categories, products } from "@/lib/data/catalog";
 import { tones, type ToneName } from "@/lib/tones";
 import { slugify } from "@/lib/utils";
-import { idOf, mediaOrPath, money, run, str, UserError } from "../action";
+import { idOf, mediaOrPath, money, run, str, UserError, teamMutation } from "../action";
 import { log, mutate, uid } from "../db";
 import type { CatalogItem } from "../types";
 
@@ -37,6 +39,11 @@ const toItem = (d: z.infer<typeof productSchema>, slug: string): CatalogItem => 
 });
 
 export async function saveProduct(input: unknown) {
+  if (hasBackend()) {
+    const result = await teamMutation<null>("/products", input, "POST");
+    if (result.ok) updateTag("catalog");
+    return result;
+  }
   return run("products", productSchema, input, (d, user) =>
     mutate((db) => {
       const existing = d.slug ? db.products.findIndex((p) => p.slug === d.slug) : -1;
@@ -56,6 +63,11 @@ export async function saveProduct(input: unknown) {
 }
 
 export async function deleteProducts(input: { slugs: string[] }) {
+  if (hasBackend()) {
+    const result = await teamMutation<null>("/products/delete", input, "POST");
+    if (result.ok) updateTag("catalog");
+    return result;
+  }
   return run("products", z.object({ slugs: z.array(z.string().max(80)).min(1).max(2000) }), input, ({ slugs }, user) =>
     mutate((db) => {
       const before = db.products.length;
@@ -67,6 +79,11 @@ export async function deleteProducts(input: { slugs: string[] }) {
 }
 
 export async function setStock(input: { slug: string; stock: number }) {
+  if (hasBackend()) {
+    const result = await teamMutation<null>(`/products/${encodeURIComponent(input.slug)}/stock`, input, "PATCH");
+    if (result.ok) updateTag("catalog");
+    return result;
+  }
   return run("products", z.object({ slug: z.string().max(80), stock: z.coerce.number().int().min(0).max(1_000_000) }), input, ({ slug, stock }, user) =>
     mutate((db) => {
       const p = db.products.find((x) => x.slug === slug);
@@ -80,6 +97,11 @@ export async function setStock(input: { slug: string; stock: number }) {
 
 /** Bulk add from CSV rows: name, sku, category, regular price, offer price, stock, summary. */
 export async function importProducts(input: { rows: string[][] }) {
+  if (hasBackend()) {
+    const result = await teamMutation<{ added: number; skipped: number; firstError?: string }>("/products/import", input, "POST");
+    if (result.ok) updateTag("catalog");
+    return result;
+  }
   return run("products", z.object({ rows: z.array(z.array(z.string().max(400)).max(12)).min(1, "The file has no rows.").max(1000, "Import up to 1,000 rows at a time.") }), input, ({ rows }, user) =>
     mutate((db) => {
       let added = 0;
@@ -103,6 +125,11 @@ export async function importProducts(input: { rows: string[][] }) {
 
 /** Puts the product list back to the site catalog (removes added items, undoes edits). */
 export async function resetProducts() {
+  if (hasBackend()) {
+    const result = await teamMutation<null>("/products/reset", undefined, "POST");
+    if (result.ok) updateTag("catalog");
+    return result;
+  }
   return run("admin", z.null(), null, (_, user) =>
     mutate((db) => {
       db.products = products.map((p) => ({ slug: p.slug, name: p.name, sku: p.sku, category: p.category, price: p.price, oldPrice: p.oldPrice, stock: p.stock, isNew: p.isNew, summary: p.summary, image: productVisual(p.slug).src, active: true }));
@@ -131,6 +158,11 @@ const promoSchema = z
   .refine((d) => d.offer === undefined || d.offer < d.regular, { message: "The offer price must be lower than the price.", path: ["offer"] });
 
 export async function savePromo(input: unknown) {
+  if (hasBackend()) {
+    const result = await teamMutation<null>("/promos", input, "POST");
+    if (result.ok) updateTag("promos");
+    return result;
+  }
   return run("promotions", promoSchema, input, (d, user) =>
     mutate((db) => {
       const promo = {
@@ -150,6 +182,11 @@ export async function savePromo(input: unknown) {
 }
 
 export async function movePromo(input: { id: string; dir: number }) {
+  if (hasBackend()) {
+    const result = await teamMutation<null>(`/promos/${encodeURIComponent(input.id)}/move`, input, "POST");
+    if (result.ok) updateTag("promos");
+    return result;
+  }
   return run("promotions", z.object({ id: idOf, dir: z.union([z.literal(-1), z.literal(1)]) }), input, ({ id, dir }) =>
     mutate((db) => {
       const i = db.promos.findIndex((p) => p.id === id);
@@ -163,6 +200,11 @@ export async function movePromo(input: { id: string; dir: number }) {
 }
 
 export async function togglePromo(input: { id: string }) {
+  if (hasBackend()) {
+    const result = await teamMutation<null>(`/promos/${encodeURIComponent(input.id)}/toggle`, undefined, "POST");
+    if (result.ok) updateTag("promos");
+    return result;
+  }
   return run("promotions", z.object({ id: idOf }), input, ({ id }, user) =>
     mutate((db) => {
       const p = db.promos.find((x) => x.id === id);
@@ -176,6 +218,11 @@ export async function togglePromo(input: { id: string }) {
 }
 
 export async function deletePromo(input: { id: string }) {
+  if (hasBackend()) {
+    const result = await teamMutation<null>(`/promos/${encodeURIComponent(input.id)}`, undefined, "DELETE");
+    if (result.ok) updateTag("promos");
+    return result;
+  }
   return run("promotions", z.object({ id: idOf }), input, ({ id }, user) =>
     mutate((db) => {
       db.promos = db.promos.filter((p) => p.id !== id);

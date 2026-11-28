@@ -9,7 +9,8 @@ import { Price, ProductCard, StockCue } from "@/components/product/product-card"
 import { OfferBadge } from "@/components/product/offer-badge";
 import { ProductVisual } from "@/components/product/product-visual";
 import { departmentNames, products } from "@/lib/data/catalog";
-import { getCategory, getProduct, imageCredit, productImage, productVisual, related, toRef } from "@/lib/catalog";
+import { getCategory, imageCredit, productImage, productVisual, related, toRef } from "@/lib/catalog";
+import { storeProducts } from "@/lib/backend";
 import { site } from "@/lib/site";
 import { categoryTone } from "@/lib/tones";
 import { cn, discount, slugify } from "@/lib/utils";
@@ -19,7 +20,8 @@ export function generateStaticParams() {
 }
 
 export async function generateMetadata({ params }: PageProps<"/products/[slug]">): Promise<Metadata> {
-  const p = getProduct((await params).slug);
+  const [{ slug }, catalogue] = await Promise.all([params, storeProducts()]);
+  const p = catalogue.find((product) => product.slug === slug);
   if (!p) return {};
   const title = `${p.name} — Price in Bangladesh`;
   return {
@@ -27,7 +29,7 @@ export async function generateMetadata({ params }: PageProps<"/products/[slug]">
     description: `${p.summary} SKU ${p.sku}. Buy online from ${site.name}, Dhaka.`,
     keywords: [p.name, p.brand, `${p.brand} brand`, "brands", ...p.tags.map((t) => t.replace(/^#/, "")), getCategory(p.category)?.name ?? ""],
     alternates: { canonical: `/products/${p.slug}` },
-    openGraph: { title, description: p.summary, url: `/products/${p.slug}`, images: [{ url: productImage(p.slug), alt: p.name }] },
+    openGraph: { title, description: p.summary, url: `/products/${p.slug}`, images: [{ url: p.image ?? productImage(p.slug), alt: p.name }] },
   };
 }
 
@@ -49,15 +51,16 @@ function ProductSkeleton() {
 
 /** URL-dependent part of the page lives inside Suspense so the App Shell stays instant. */
 async function ProductDetails({ params }: Pick<PageProps<"/products/[slug]">, "params">) {
-  const p = getProduct((await params).slug);
+  const [{ slug }, catalogue] = await Promise.all([params, storeProducts()]);
+  const p = catalogue.find((product) => product.slug === slug);
   if (!p) notFound();
 
   const category = getCategory(p.category)!;
   const tone = categoryTone(p.category);
   const ref = toRef(p);
-  const credit = imageCredit(p.slug);
+  const credit = p.image?.startsWith("/media/") ? undefined : imageCredit(p.slug);
   const off = discount(p.price, p.oldPrice);
-  const companions = (p.worksWith ?? []).map(getProduct).filter((x) => x !== undefined);
+  const companions = (p.worksWith ?? []).map((slug) => catalogue.find((product) => product.slug === slug)).filter((x) => x !== undefined);
   const branded = p.brand !== "Generic";
 
   const jsonLd = {
@@ -65,7 +68,7 @@ async function ProductDetails({ params }: Pick<PageProps<"/products/[slug]">, "p
     "@type": "Product",
     name: p.name,
     sku: p.sku,
-    image: `${site.url}${productImage(p.slug)}`,
+    image: `${site.url}${p.image ?? productImage(p.slug)}`,
     description: p.summary,
     brand: { "@type": "Brand", name: p.brand },
     category: category.name,
@@ -96,7 +99,7 @@ async function ProductDetails({ params }: Pick<PageProps<"/products/[slug]">, "p
         <figure className="lg:sticky lg:top-4 lg:self-start">
           <div className={cn("relative aspect-square overflow-hidden rounded-2xl", tone.bg)}>
             <span aria-hidden className="absolute inset-0 bg-[radial-gradient(circle_at_50%_42%,rgb(255_255_255/0.4),transparent_62%)]" />
-            <ProductVisual slug={p.slug} alt={p.name} preload sizes="(min-width:1024px) 600px, 100vw" inset="p-[12%]" />
+            <ProductVisual slug={p.slug} image={p.image} alt={p.name} preload sizes="(min-width:1024px) 600px, 100vw" inset="p-[12%]" />
             {off > 0 && <OfferBadge off={off} dark={tone.dark} size="lg" className="absolute top-5 left-5 z-10" />}
             {!off && p.isNew && <span className="absolute top-5 left-5 text-[13px] font-black tracking-[0.16em] uppercase">New</span>}
           </div>
@@ -191,7 +194,7 @@ async function ProductDetails({ params }: Pick<PageProps<"/products/[slug]">, "p
       <section className="mt-12" aria-labelledby="related">
         <h2 id="related" className="section-title mb-5">You may also need</h2>
         <div className="grid grid-cols-2 gap-x-3 gap-y-12 pt-9 sm:grid-cols-4 sm:gap-x-5">
-          {related(p).map((r) => <ProductCard key={r.slug} product={r} />)}
+          {related(p, 4, catalogue).map((r) => <ProductCard key={r.slug} product={r} />)}
         </div>
       </section>
     </>

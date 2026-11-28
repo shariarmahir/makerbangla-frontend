@@ -15,7 +15,7 @@ export function clientIp(h: Headers): string {
   const ip =
     (process.env.VERCEL ? (pick(h.get("x-vercel-forwarded-for")) ?? pick(h.get("x-real-ip"))) : undefined) ??
     (named ? pick(h.get(named)) : undefined) ??
-    pick(h.get("x-forwarded-for")) ??
+    (process.env.NODE_ENV === "development" ? pick(h.get("x-forwarded-for")) : undefined) ??
     "local";
   return ip.slice(0, 64);
 }

@@ -108,7 +108,7 @@ export function FooterPromotions({ slides }: { slides: FooterPromotion[] }) {
       aria-roledescription="carousel"
       onPointerEnter={(event) => { if (event.pointerType !== "touch") setHovered(true); }}
       onPointerLeave={() => setHovered(false)}
-      className="relative z-10 mx-4 max-w-7xl sm:mx-auto sm:w-[calc(100%-4rem)]"
+      className="relative z-10 mx-4 max-w-7xl sm:mx-auto sm:w-[calc(100%-4rem)] 2xl:max-w-[1520px]"
     >
       <p id={instructionsId} className="sr-only">
         Use the left and right arrow keys to browse.{allowsMotion && " Focus pauses autoplay. Press Space to toggle autoplay."}

@@ -9,9 +9,12 @@ export const dayKey = (ms: number) => new Date(ms + DHAKA).toISOString().slice(0
 export const monthKey = (ms: number) => dayKey(ms).slice(0, 7);
 const at = (iso: string) => Date.parse(iso);
 
-export const paidOf = (o: DashOrder) => o.payments.reduce((n, p) => n + p.amount, 0);
-export const dueOf = (o: DashOrder) => (o.status === "cancelled" ? 0 : Math.max(0, o.total - paidOf(o)));
-const live = (o: DashOrder) => o.status !== "cancelled";
+type OrderFinancials = Pick<DashOrder, "createdAt" | "status" | "total" | "payments" | "source" | "lines">;
+export type FinanceWorkspace = { orders: OrderFinancials[]; expenses: Db["expenses"] };
+
+export const paidOf = (o: Pick<DashOrder, "payments">) => o.payments.reduce((n, p) => n + p.amount, 0);
+export const dueOf = (o: Pick<DashOrder, "status" | "payments" | "total">) => (o.status === "cancelled" ? 0 : Math.max(0, o.total - paidOf(o)));
+const live = (o: Pick<DashOrder, "status">) => o.status !== "cancelled";
 
 /** Request time for dashboard pages (they render per request, never at build time). */
 export async function requestNow() {
@@ -31,7 +34,7 @@ export function months(now: number, n = 12) {
 }
 
 /** Sales (order value), collected cash, expenses and profit per month. */
-export function monthly(db: Db, now: number, n = 12) {
+export function monthly(db: FinanceWorkspace, now: number, n = 12) {
   const ms = months(now, n);
   const idx = new Map(ms.map((m, i) => [m.key, i]));
   const z = () => ms.map(() => 0);
@@ -55,7 +58,7 @@ export function monthly(db: Db, now: number, n = 12) {
 }
 
 /** Totals for a time window [from, to). */
-export function totals(db: Db, from: number, to: number) {
+export function totals(db: FinanceWorkspace, from: number, to: number) {
   const inRange = (t: number) => t >= from && t < to;
   const os = db.orders.filter((o) => inRange(at(o.createdAt)));
   const collected = db.orders.flatMap((o) => o.payments).filter((p) => inRange(at(p.at))).reduce((n, p) => n + p.amount, 0);
@@ -102,7 +105,7 @@ export function traffic(db: Db, now: number, days = 30) {
   };
 }
 
-export function topProducts(db: Db, from: number, n = 6) {
+export function topProducts(db: Pick<FinanceWorkspace, "orders">, from: number, n = 6) {
   const m = new Map<string, { name: string; qty: number; value: number }>();
   for (const o of db.orders) {
     if (!live(o) || at(o.createdAt) < from) continue;
@@ -116,7 +119,7 @@ export function topProducts(db: Db, from: number, n = 6) {
   return [...m.values()].sort((a, b) => b.value - a.value).slice(0, n);
 }
 
-export function categorySales(db: Db, from: number) {
+export function categorySales(db: Pick<Db, "orders" | "products">, from: number) {
   const cat = new Map(db.products.map((p) => [p.slug, p.category]));
   const m = new Map<string, number>();
   for (const o of db.orders) {
@@ -129,7 +132,7 @@ export function categorySales(db: Db, from: number) {
   return [...m.entries()].sort((a, b) => b[1] - a[1]);
 }
 
-export function bySource(db: Db, from: number) {
+export function bySource(db: Pick<FinanceWorkspace, "orders">, from: number) {
   const m = new Map<string, { orders: number; value: number }>();
   for (const o of db.orders) {
     if (!live(o) || at(o.createdAt) < from) continue;
@@ -155,7 +158,7 @@ export function customers(db: Db) {
 }
 
 /** Latest contact details per phone number, for autofilling order and invoice forms. */
-export function knownCustomers(db: Db) {
+export function knownCustomers(db: Pick<Db, "orders">) {
   const m = new Map<string, { name: string; phone: string; email?: string; city?: string; address?: string }>();
   for (const o of [...db.orders].sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
     m.set(o.customer.phone, { name: o.customer.name, phone: o.customer.phone, email: o.customer.email, city: o.delivery.city, address: o.delivery.address });

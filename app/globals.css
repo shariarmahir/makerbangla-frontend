@@ -125,7 +125,8 @@
 
 @layer components {
   .container-x {
-    @apply mx-auto w-full max-w-[1320px] px-4 sm:px-5 lg:px-6;
+    /* 1320 px up to 1535 px screens; large desktops (2xl, ≥1536 px) get a 1600 px frame (1520 px of content). */
+    @apply mx-auto w-full max-w-[1320px] px-4 sm:px-5 lg:px-6 2xl:max-w-[1600px] 2xl:px-10;
   }
   .rail {
     @apply flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden;
@@ -285,11 +286,11 @@ html.lenis body {
   pointer-events: none;
 }
 
-/* ── Ruler scrollbar (components/layout/scroll-ruler.tsx): transparent, after getartcraft.com ── */
+/* ── Ruler scrollbar + section index (components/layout/scroll-ruler.tsx), after getartcraft.com ── */
 :root {
-  --ruler-rail: 32px;
+  --ruler-rail: 28px;
 }
-/* Desktop with a mouse: the ruler replaces the native bar and keeps a slim gutter so ticks never sit on content. */
+/* Desktop with a mouse: the ruler replaces the native bar. No gutter — full-width bands run underneath the transparent rail. */
 @media (min-width: 1024px) and (pointer: fine) {
   html[data-ruler] {
     scrollbar-width: none;
@@ -297,60 +298,93 @@ html.lenis body {
   html[data-ruler]::-webkit-scrollbar {
     display: none;
   }
-  html[data-ruler] body {
-    padding-right: var(--ruler-rail);
-  }
 }
 .ruler {
   --ruler-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --ruler-blue: var(--color-brand);
-  --ruler-amber: color-mix(in oklab, var(--color-tile-yellow) 70%, var(--color-sale));
-  /* The you-are-here line: blue at the top of the page, yellow at the bottom. */
-  --ruler-ink: color-mix(in oklab, var(--ruler-blue) calc((1 - var(--p, 0)) * 100%), var(--ruler-amber));
+  --ruler-top: calc(var(--top, 130) * 1px);
+  /* Scale colours: navy/blue only. Light tones take over when the rail sits on a dark band. */
+  --ruler-tick: var(--color-tile-navy);
+  --ruler-tick-soft: var(--color-brand);
+  --ruler-line: var(--color-brand);
 }
-.ruler-mono {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+.ruler[data-rail-tone="dark"] {
+  --ruler-tick: white;
+  --ruler-tick-soft: var(--color-tile-sky);
+  --ruler-line: var(--color-tile-sky);
 }
-/* Long ruler at page scale that slides with the content; folds to the viewport height on hover. */
+/* Always the whole page, 0–100, from just under the sticky header to the bottom. */
 .ruler-track {
   position: absolute;
   inset-inline: 0;
-  top: 0;
-  height: calc(var(--docH, 1000) * 1px);
-  transform: translate3d(0, calc(18px + var(--p, 0) * (var(--railH, 800) - var(--docH, 1000)) * 1px), 0);
-  will-change: transform;
-}
-.ruler[data-map="true"] .ruler-track {
+  top: var(--ruler-top);
   height: calc(var(--railH, 800) * 1px);
-  transform: translate3d(0, 18px, 0);
-}
-.ruler[data-morph] .ruler-track {
-  transition:
-    height 0.6s var(--ruler-ease),
-    transform 0.6s var(--ruler-ease);
 }
 .ruler-scale {
   position: absolute;
   inset: 0;
 }
-.ruler-scale-blue {
-  color: var(--ruler-blue);
-  clip-path: inset(0 0 calc((1 - var(--p, 0)) * 100%) 0);
+.ruler-tick-major,
+.ruler-tick-minor {
+  position: absolute;
+  right: 0;
+  display: block;
+  transition: background-color 0.4s var(--ruler-ease);
 }
-.ruler-scale-yellow {
-  color: var(--ruler-amber);
-  clip-path: inset(calc(var(--p, 0) * 100%) 0 0 0);
+.ruler-tick-major {
+  top: -1px;
+  width: 14px;
+  height: 2px;
+  border-radius: 2px 0 0 2px;
+  background: var(--ruler-tick);
+}
+.ruler-tick-minor {
+  width: 7px;
+  height: 1px;
+  background: var(--ruler-tick-soft);
+  opacity: 0.85;
 }
 .ruler-num {
-  font: 600 8px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
-  letter-spacing: 0.06em;
+  font: 800 9px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.04em;
   font-variant-numeric: tabular-nums;
+  color: var(--ruler-tick);
+  transition: color 0.4s var(--ruler-ease);
+}
+/* Visible range: an always-on blue glass block with a slow light sweep. */
+.ruler-range {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(var(--ruler-top) + var(--vt, 0) * var(--railH, 800) * 1px);
+  height: max(6px, calc(var(--vh, 0.1) * var(--railH, 800) * 1px));
+  border-radius: 4px 0 0 4px;
+  border-block: 1px solid color-mix(in oklab, var(--color-brand) 70%, transparent);
+  background:
+    linear-gradient(180deg, transparent 0%, rgb(255 255 255 / 0.5) 45%, transparent 90%) 0 0 / 100% 300% no-repeat,
+    linear-gradient(180deg, color-mix(in oklab, var(--color-brand) 30%, transparent), color-mix(in oklab, var(--color-brand-strong) 22%, transparent));
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.35),
+    0 6px 16px -8px color-mix(in oklab, var(--color-brand-strong) 60%, transparent);
+  backdrop-filter: blur(2px) saturate(1.4);
+  transition: opacity 0.35s var(--ruler-ease);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ruler-range {
+    animation: ruler-glass 3.2s ease-in-out infinite;
+  }
+}
+@keyframes ruler-glass {
+  0% {
+    background-position: 0 120%, 0 0;
+  }
+  100% {
+    background-position: 0 -20%, 0 0;
+  }
 }
 /* You are here */
 .ruler-marker {
   position: absolute;
   inset-inline: 0;
-  top: calc(18px + var(--p, 0) * var(--railH, 800) * 1px);
+  top: calc(var(--ruler-top) + var(--p, 0) * var(--railH, 800) * 1px);
   height: 0;
   transition: opacity 0.3s ease;
 }
@@ -361,20 +395,20 @@ html.lenis body {
 .ruler-marker-line {
   position: absolute;
   inset-inline: 0;
-  top: -0.5px;
-  height: 1px;
-  background: var(--ruler-ink);
-  box-shadow: 0 0 6px var(--ruler-ink);
+  top: -1px;
+  height: 2px;
+  border-radius: 2px 0 0 2px;
+  background: var(--ruler-line);
+  box-shadow: 0 0 8px var(--ruler-line);
 }
 .ruler-marker-pct {
   position: absolute;
-  right: 1px;
+  right: 2px;
   top: 4px;
   display: inline-flex;
-  font: 700 8px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
-  letter-spacing: 0.06em;
-  color: var(--ruler-ink);
-  text-shadow: 0 0 3px white, 0 0 6px white;
+  font: 800 9px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.04em;
+  color: var(--ruler-tick);
 }
 .ruler-digits {
   display: inline-flex;
@@ -394,21 +428,11 @@ html.lenis body {
   height: 1em;
   line-height: 1;
 }
-/* Map mode: visible range, pointer guide, soft panel with section names */
-.ruler-range {
-  position: absolute;
-  inset-inline: 0;
-  top: calc(18px + var(--vt, 0) * var(--railH, 800) * 1px);
-  height: calc(var(--vh, 0.1) * var(--railH, 800) * 1px);
-  background: color-mix(in oklab, var(--color-tile-navy) 8%, transparent);
-  border-block: 1px solid color-mix(in oklab, var(--color-tile-navy) 30%, transparent);
-  opacity: 0;
-  transition: opacity 0.35s var(--ruler-ease);
-}
+/* Pointer guide (hover) */
 .ruler-guide {
   position: absolute;
   inset-inline: 0;
-  top: calc(18px + var(--h, 0) * var(--railH, 800) * 1px);
+  top: calc(var(--ruler-top) + var(--h, 0) * var(--railH, 800) * 1px);
   height: 0;
   opacity: 0;
   transition: opacity 0.2s ease;
@@ -418,68 +442,329 @@ html.lenis body {
   content: "";
   position: absolute;
   inset-inline: 0;
-  top: -1px;
-  height: 2px;
-  background: var(--color-tile-navy);
+  top: -1.5px;
+  height: 3px;
+  border-radius: 3px 0 0 3px;
+  background: var(--ruler-tick);
 }
-.ruler-guide::after {
-  content: attr(data-label) "%";
-  position: absolute;
-  right: calc(100% + 6px);
-  top: -4px;
-  font: 700 8px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
-  letter-spacing: 0.06em;
-  color: var(--color-tile-navy);
-}
-.ruler-panel {
-  opacity: 0;
-  transition: opacity 0.45s var(--ruler-ease);
-  background: linear-gradient(to left, rgb(255 255 255 / 0.82), rgb(255 255 255 / 0.55) 45%, transparent);
-  backdrop-filter: blur(6px);
-  mask-image: linear-gradient(to left, black 40%, transparent);
-}
-.ruler-section {
-  position: absolute;
-  right: calc(var(--ruler-rail) + 14px);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  white-space: nowrap;
-  font-size: 11px;
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: color-mix(in oklab, var(--color-ink) 50%, transparent);
-  opacity: 0;
-  transform: translate(10px, -50%);
-  transition:
-    opacity 0.4s var(--ruler-ease),
-    transform 0.5s var(--ruler-ease),
-    color 0.25s ease;
-}
-.ruler-section::after {
-  content: "";
-  width: 10px;
-  height: 1px;
-  background: currentColor;
-  transition: width 0.3s var(--ruler-ease);
-}
-.ruler-section[data-active="true"] {
-  color: var(--color-tile-navy);
-}
-.ruler-section[data-active="true"]::after {
-  width: 22px;
-  background: var(--ruler-ink);
-}
-.ruler[data-map="true"] .ruler-panel,
-.ruler[data-map="true"] .ruler-range,
 .ruler[data-map="true"] .ruler-guide {
   opacity: 1;
 }
-.ruler[data-map="true"] .ruler-section {
+/* Section labels: rounded Nunito 800; colours follow the background under each label. */
+.ruler-label {
+  /* Upcoming sections: muted navy (read ones turn brand blue, the current one strong blue). */
+  --ruler-label: color-mix(in oklab, var(--color-tile-navy) 52%, white);
+  color: var(--ruler-label);
+  transition: color 0.45s var(--ruler-ease), opacity 0.45s var(--ruler-ease);
+}
+.ruler-label[data-state="past"] {
+  --ruler-label: var(--color-brand);
+}
+.ruler-label[data-state="current"] {
+  --ruler-label: var(--color-brand-strong);
+}
+/* Over dark bands and cards: light tones instead (sky / white / yellow). */
+.ruler-label[data-tone="dark"] {
+  --ruler-label: rgb(255 255 255 / 0.62);
+}
+.ruler-label[data-tone="dark"][data-state="past"] {
+  --ruler-label: var(--color-tile-sky);
+}
+.ruler-label[data-tone="dark"][data-state="current"] {
+  --ruler-label: white;
+}
+.ruler-label[data-hidden="true"] .ruler-glyph {
+  opacity: 0;
+}
+.ruler-glyph {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  white-space: pre;
+  font-family: var(--font-nunito), var(--font-inter), system-ui, sans-serif;
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  will-change: transform;
+  transform: translate3d(-200px, -200px, 0);
+  transition: opacity 0.4s var(--ruler-ease);
+}
+/* AI-style search button at the head of the section index */
+.ruler-search {
+  position: fixed;
+  z-index: 41;
+  top: var(--search-top, 130px);
+  right: calc(var(--ruler-rail) + 12px);
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 999px;
+  color: white;
+  cursor: pointer;
+  background:
+    radial-gradient(circle at 30% 25%, rgb(255 255 255 / 0.45), transparent 45%),
+    linear-gradient(135deg, var(--color-brand), var(--color-brand-strong));
+  box-shadow:
+    0 8px 18px -8px color-mix(in oklab, var(--color-brand-strong) 80%, transparent),
+    inset 0 0 0 1px rgb(255 255 255 / 0.35);
+  isolation: isolate;
+  transition: transform 0.3s var(--ruler-ease), box-shadow 0.3s var(--ruler-ease);
+}
+/* Rotating aurora ring */
+.ruler-search::before {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  z-index: -1;
+  border-radius: inherit;
+  background: conic-gradient(from 0deg, var(--color-brand), var(--color-tile-yellow), var(--color-brand-strong), var(--color-brand));
+  mask: radial-gradient(circle, transparent 62%, black 64%);
+  opacity: 0.9;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ruler-search::before {
+    animation: ruler-spin 4s linear infinite;
+  }
+}
+@keyframes ruler-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+.ruler-search:hover {
+  transform: scale(1.08);
+  box-shadow:
+    0 10px 24px -8px color-mix(in oklab, var(--color-brand) 90%, transparent),
+    inset 0 0 0 1px rgb(255 255 255 / 0.5);
+}
+.ruler-search-spark {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 9px;
+  height: 9px;
+  color: var(--color-tile-yellow);
+}
+
+/* Hairline connector from each label to the rail, drawn on the map. */
+.ruler-leader {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 8px;
+  height: 1px;
+  margin-top: -0.5px;
+  background: currentColor;
+  transform-origin: left center;
+  opacity: 0;
+  scale: 0 1;
+  transition:
+    transform 0.5s var(--ruler-ease),
+    opacity 0.3s ease,
+    scale 0.4s var(--ruler-ease);
+}
+.ruler[data-map="true"] .ruler-leader {
+  opacity: 0.7;
+  scale: 1 1;
+}
+
+/* ── Story statement (components/home/maker-story.tsx): words brighten as they scroll into view ── */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    /* Each word rises, sharpens and fills in; --i staggers words left to right within a line. */
+    .story-word {
+      --d: calc(var(--i, 0) * 0.5%);
+      animation: story-word linear both;
+      animation-timeline: view();
+      animation-range: cover calc(8% + var(--d)) cover calc(30% + var(--d));
+    }
+  }
+}
+.story-word {
+  display: inline-block;
+}
+@keyframes story-word {
+  from {
+    opacity: 0.12;
+    filter: blur(6px);
+    transform: translate3d(0, 0.32em, 0);
+  }
+}
+
+/* ── Poster tabs cut into a photo (components/home/tech-insights.tsx): a white tab with two concave corners ── */
+.notch-tab {
+  --notch: 24px;
+  z-index: 1;
+  background: var(--color-white);
+}
+.notch-tab::before,
+.notch-tab::after {
+  content: "";
+  position: absolute;
+  width: var(--notch);
+  height: var(--notch);
+  pointer-events: none;
+}
+.notch-tl::before,
+.notch-tl::after {
+  background: radial-gradient(circle at 100% 100%, transparent calc(var(--notch) - 0.5px), var(--color-white) var(--notch));
+}
+.notch-tl::before {
+  top: 0;
+  left: 100%;
+}
+.notch-tl::after {
+  top: 100%;
+  left: 0;
+}
+.notch-bl::before,
+.notch-bl::after {
+  background: radial-gradient(circle at 100% 0, transparent calc(var(--notch) - 0.5px), var(--color-white) var(--notch));
+}
+.notch-bl::before {
+  bottom: 100%;
+  left: 0;
+}
+.notch-bl::after {
+  bottom: 0;
+  left: 100%;
+}
+
+/* ── Learning Hub promo banners (components/home/learn-promos.tsx): cross-fade + staggered rise ── */
+.learn-promo {
+  --lp-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.7s var(--lp-ease),
+    visibility 0s linear 0.7s;
+}
+.learn-promo[data-active="true"] {
+  z-index: 1;
   opacity: 1;
-  transform: translate(0, -50%);
+  visibility: visible;
+  transition:
+    opacity 0.7s var(--lp-ease),
+    visibility 0s;
+}
+.learn-promo-stage {
+  transform: scale(1.025);
+  transition: transform 1.2s var(--lp-ease);
+}
+.learn-promo-line {
+  opacity: 0;
+  transform: translate3d(0, 18px, 0);
+  transition:
+    opacity 0.5s var(--lp-ease),
+    transform 0.5s var(--lp-ease);
+}
+.learn-promo-person {
+  opacity: 0;
+  transform: translate3d(0, 14%, 0) scale(0.94);
+  transform-origin: 50% 100%;
+  transition:
+    opacity 0.6s var(--lp-ease),
+    transform 0.6s var(--lp-ease);
+}
+.learn-promo[data-active="true"] .learn-promo-stage {
+  transform: none;
+}
+.learn-promo[data-active="true"] .learn-promo-line {
+  opacity: 1;
+  transform: none;
+  transition-duration: 0.8s;
+  transition-delay: calc(0.22s + var(--n, 0) * 0.09s);
+}
+.learn-promo[data-active="true"] .learn-promo-person {
+  opacity: 1;
+  transform: none;
+  transition-duration: 1s;
+  transition-delay: calc(0.15s + var(--k, 0) * 0.14s);
+}
+.learn-promo-fill {
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+.learn-promo-fill[data-done="true"] {
+  transform: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .learn-promo[data-active="true"] .learn-promo-people {
+    transform-origin: 50% 100%;
+    animation: learn-promo-breathe 7s ease-in-out 1.2s infinite;
+  }
+  .learn-promo-mark {
+    animation: learn-promo-drift 16s ease-in-out infinite alternate;
+  }
+  .learn-promo-fill[data-run="true"] {
+    animation: learn-promo-fill linear forwards;
+  }
+  .learn-promos[data-paused="true"] .learn-promo-fill,
+  .learn-promos[data-paused="true"] .learn-promo-people,
+  .learn-promos[data-paused="true"] .learn-promo-mark {
+    animation-play-state: paused;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .learn-promo,
+  .learn-promo-stage,
+  .learn-promo-line,
+  .learn-promo-person {
+    transition: none !important;
+  }
+  .learn-promo-fill[data-run="true"] {
+    transform: none;
+  }
+}
+@keyframes learn-promo-fill {
+  to {
+    transform: none;
+  }
+}
+@keyframes learn-promo-breathe {
+  50% {
+    transform: scale(1.018);
+  }
+}
+@keyframes learn-promo-drift {
+  to {
+    transform: translate3d(-5%, 0, 0);
+  }
+}
+
+/* ── Loading bar (app/(store)/loading.tsx) ── */
+.page-progress {
+  position: fixed;
+  inset-inline: 0;
+  top: 0;
+  z-index: 70;
+  height: 3px;
+  background: linear-gradient(90deg, var(--color-brand), var(--color-tile-yellow), var(--color-brand-strong));
+  transform-origin: left center;
+  animation: page-progress 1.6s var(--ease-out, ease-out) infinite;
+}
+@keyframes page-progress {
+  0% {
+    transform: scaleX(0);
+    opacity: 1;
+  }
+  80% {
+    transform: scaleX(0.92);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-progress {
+    animation: none;
+    transform: scaleX(0.6);
+  }
 }
 
 /* ── Page enter (app/(store)/template.tsx): soft rise on every navigation ── */

@@ -25,14 +25,14 @@ export function PromoBanners() {
               </>
             )}
             <div className={cn("relative z-10 flex flex-col gap-4", p.tone === "sale" && "items-center text-center")}>
-              <h3 className="leading-none font-extrabold tracking-tight uppercase">
+              <h3 className="leading-[1.05] font-extrabold tracking-tight">
                 <span className="block text-[clamp(1.35rem,2.3vw,1.75rem)] text-white">{p.lines[0]}</span>
                 <span className={cn("block text-[clamp(1.35rem,2.3vw,1.75rem)]", p.tone === "sale" ? "text-white" : "text-accent-yellow")}>{p.lines[1]}</span>
               </h3>
               {p.tone === "sale" ? (
                 <MagicFace variant="accent" size="sm">{p.cta}</MagicFace>
               ) : (
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold tracking-wider text-white uppercase underline-offset-4 group-hover:underline">
+                <span className="inline-flex items-center gap-1 text-[12px] font-bold tracking-wider text-white uppercase underline-offset-4 group-hover:underline">
                   {p.cta} <ChevronRight className="size-3.5" />
                 </span>
               )}

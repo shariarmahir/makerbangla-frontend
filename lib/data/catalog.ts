@@ -48,6 +48,7 @@ export type CategorySlug = (typeof categories)[number]["slug"];
 
 export type Product = {
   slug: string;
+  image?: string;
   name: string;
   sku: string;
   brand: string;

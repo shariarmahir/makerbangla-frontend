@@ -23,9 +23,9 @@ export function googleLink(n: Pick<Note, "title" | "date" | "time">) {
   const d = n.date.replace(/-/g, "");
   let dates: string;
   if (n.time) {
-    const [h, m] = n.time.split(":").map(Number);
-    const end = `${pad(Math.min(23, h + 1))}${pad(m)}00`;
-    dates = `${d}T${pad(h)}${pad(m)}00/${d}T${end}`;
+    const end = new Date(Date.parse(`${n.date}T${n.time}:00Z`) + 3_600_000)
+      .toISOString().slice(0, 19).replace(/[-:]/g, "");
+    dates = `${d}T${n.time.replace(":", "")}00/${end}`;
   } else {
     const next = new Date(`${n.date}T00:00:00Z`);
     next.setUTCDate(next.getUTCDate() + 1);
@@ -35,19 +35,21 @@ export function googleLink(n: Pick<Note, "title" | "date" | "time">) {
 }
 
 /** Colourful month calendar with notes. Click a day to see, add, pin or remove its notes. */
-export function Calendar({ notes, today, compact }: { notes: Note[]; today: string; compact?: boolean }) {
+const eventLabel = { note: "Coordination note", reminder: "Reminder", meeting: "Meeting" };
+const fallsOn = (note: Note, date: string) => note.date === date || (note.kind === "reminder" && note.daily && note.date < date);
+
+export function Calendar({ notes, today, owner, team, compact }: { notes: Note[]; today: string; owner: string; team?: { id: string; name: string }[]; compact?: boolean }) {
   const [ty, tm] = today.split("-").map(Number);
   const [view, setView] = useState({ y: ty, m: tm - 1 });
   const [selected, setSelected] = useState(today);
   const [adding, setAdding] = useState(false);
+  const [kind, setKind] = useState<keyof typeof eventLabel>("note");
   const { pending, exec } = useAction();
 
   const first = new Date(Date.UTC(view.y, view.m, 1)).getUTCDay(); // 0 = Sunday
   const daysIn = new Date(Date.UTC(view.y, view.m + 1, 0)).getUTCDate();
   const cells = Array.from({ length: Math.ceil((first + daysIn) / 7) * 7 }, (_, i) => i - first + 1);
-  const byDay = new Map<string, Note[]>();
-  notes.forEach((n) => byDay.set(n.date, [...(byDay.get(n.date) ?? []), n]));
-  const dayNotes = (byDay.get(selected) ?? []).sort((a, b) => (a.time ?? "").localeCompare(b.time ?? ""));
+  const dayNotes = notes.filter((note) => fallsOn(note, selected)).sort((a, b) => (a.time ?? "").localeCompare(b.time ?? ""));
   const step = (d: number) => setView((v) => ({ y: v.m + d < 0 ? v.y - 1 : v.m + d > 11 ? v.y + 1 : v.y, m: (v.m + d + 12) % 12 }));
 
   return (
@@ -64,7 +66,7 @@ export function Calendar({ notes, today, compact }: { notes: Note[]; today: stri
         {cells.map((d, i) => {
           if (d < 1 || d > daysIn) return <span key={i} />;
           const k = keyOf(view.y, view.m, d);
-          const list = byDay.get(k) ?? [];
+          const list = notes.filter((note) => fallsOn(note, k));
           return (
             <button
               key={i}
@@ -89,7 +91,7 @@ export function Calendar({ notes, today, compact }: { notes: Note[]; today: stri
       <div className="mt-4 border-t border-line pt-4">
         <div className="mb-2.5 flex items-center justify-between">
           <p className="text-[12.5px] font-black text-ink">{new Date(`${selected}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}</p>
-          <Btn size="sm" tone="accent" onClick={() => setAdding((a) => !a)}><Icon name="plus" className="size-3.5" /> Note</Btn>
+          <Btn size="sm" tone="accent" aria-expanded={adding} onClick={() => setAdding((a) => !a)}><Icon name="plus" className="size-3.5" /> Add event</Btn>
         </div>
         {adding && (
           <form
@@ -97,12 +99,21 @@ export function Calendar({ notes, today, compact }: { notes: Note[]; today: stri
             onSubmit={async (e) => {
               e.preventDefault();
               const f = new FormData(e.currentTarget);
-              const r = await exec(() => saveNote({ date: selected, title: String(f.get("title")), time: String(f.get("time") ?? ""), color: String(f.get("color")), pinned: f.get("pinned") === "on" }), "Note added");
+              const r = await exec(() => saveNote({
+                date: selected, title: String(f.get("title")), time: String(f.get("time") ?? ""), color: String(f.get("color")),
+                pinned: f.get("pinned") === "on", kind, audience: String(f.get("audience") ?? ""), daily: f.get("daily") === "on",
+              }), "Calendar event added");
               if (r.ok) setAdding(false);
             }}
           >
-            <Field label="Note" className="col-span-2"><input name="title" required maxLength={120} className={cn(input, "bg-white")} placeholder="e.g. Supplier call" /></Field>
-            <Field label="Time"><input name="time" type="time" className={cn(input, "bg-white")} /></Field>
+            <Field label="Title" className="col-span-2"><input name="title" required maxLength={120} className={cn(input, "bg-white")} placeholder="e.g. Supplier call" /></Field>
+            <Field label="Type" className="col-span-2"><select name="kind" value={kind} onChange={(event) => setKind(event.target.value as keyof typeof eventLabel)} className={cn(input, "bg-white")}>{Object.entries(eventLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
+            {kind === "reminder" && <label className="col-span-2 flex items-center gap-2 text-xs font-bold text-ink"><input name="daily" type="checkbox" /> Repeat every day</label>}
+            {team && <Field label="Who can see this?" className="col-span-2"><select name="audience" className={cn(input, "bg-white")}>
+              <option value="">Only me</option><option value="team">Entire team</option>
+              {team.filter((person) => person.id !== owner).map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+            </select></Field>}
+            <Field label="Time (Dhaka)"><input name="time" type="time" className={cn(input, "bg-white")} /></Field>
             <label className="mt-6 flex items-center gap-1.5 text-[12px] font-bold text-ink"><input name="pinned" type="checkbox" className="size-4 accent-[var(--color-tile-navy)]" /> Pin</label>
             <fieldset className="col-span-2 flex items-center gap-2">
               <legend className="sr-only">Colour</legend>
@@ -117,21 +128,38 @@ export function Calendar({ notes, today, compact }: { notes: Note[]; today: stri
           </form>
         )}
         <ul className="space-y-2">
-          {dayNotes.length === 0 && !adding && <li className="text-[12.5px] font-semibold text-subtle">No notes for this day.</li>}
+          {dayNotes.length === 0 && !adding && <li className="text-[12.5px] font-semibold text-subtle">No events for this day.</li>}
           {dayNotes.map((n) => (
             <li key={n.id} className={cn("flex items-center gap-2 rounded-xl px-3 py-2", noteTone[n.color])}>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[12.5px] font-black">{n.title}</span>
-                {n.time && <span className="text-[11px] font-bold opacity-80">{n.time}</span>}
+                <span className="text-[11px] font-bold opacity-80">{[eventLabel[n.kind ?? "note"], n.time, n.audience ? n.audience === "team" ? "Entire team" : team?.find((person) => person.id === n.audience)?.name ?? "From owner" : undefined].filter(Boolean).join(" · ")}</span>
               </span>
-              <a href={googleLink(n)} target="_blank" rel="noopener noreferrer" title="Add to Google Calendar with a reminder" aria-label="Add to Google Calendar" className="grid size-7 place-items-center rounded-lg hover:bg-black/10"><Icon name="bell" className="size-3.5" /></a>
-              <button onClick={() => exec(() => toggleNotePin({ id: n.id }))} aria-label={n.pinned ? "Unpin" : "Pin"} className="grid size-7 place-items-center rounded-lg hover:bg-black/10">{n.pinned ? <Icon name="bookmark-minus" className="size-3.5" /> : <Icon name="bookmark" className="size-3.5" />}</button>
-              <ConfirmButton size="icon" label="Delete note" confirm="Delete" onConfirm={() => exec(() => deleteNote({ id: n.id }), "Note deleted")} />
+              <a href={googleLink({ ...n, date: selected })} target="_blank" rel="noopener noreferrer" title="Add to Google Calendar with a reminder" aria-label="Add to Google Calendar" className="grid size-7 place-items-center rounded-lg hover:bg-black/10"><Icon name="bell" className="size-3.5" /></a>
+              {n.owner === owner && <>
+                <button onClick={() => exec(() => toggleNotePin({ id: n.id }))} aria-label={n.pinned ? "Unpin" : "Pin"} className="grid size-7 place-items-center rounded-lg hover:bg-black/10">{n.pinned ? <Icon name="bookmark-minus" className="size-3.5" /> : <Icon name="bookmark" className="size-3.5" />}</button>
+                <ConfirmButton size="icon" label="Delete event" confirm="Delete" onConfirm={() => exec(() => deleteNote({ id: n.id }), "Calendar event deleted")} />
+              </>}
             </li>
           ))}
         </ul>
       </div>
     </div>
+  );
+}
+
+export function TodayAgenda({ notes, today }: { notes: Note[]; today: string }) {
+  const entries = notes.filter((note) => fallsOn(note, today)).sort((a, b) => (a.time ?? "").localeCompare(b.time ?? ""));
+  if (!entries.length) return <p className="text-[13px] text-subtle">No meetings, reminders or notes scheduled today.</p>;
+  return (
+    <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+      {entries.map((entry) => (
+        <li key={entry.id} className="flex items-start gap-3 rounded-xl bg-soft p-3">
+          <span className="shrink-0 rounded-lg bg-tile-navy px-2 py-1 text-xs font-black text-white tabular-nums">{entry.time || "All day"}</span>
+          <span className="min-w-0 break-words text-sm font-bold text-ink"><span className="block text-xs font-semibold text-subtle">{eventLabel[entry.kind ?? "note"]}</span>{entry.title}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 

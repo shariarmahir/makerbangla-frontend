@@ -167,9 +167,9 @@ export function seed(): Db {
   // Sample team members can't sign in until the super admin resets their password.
   const locked = () => `scrypt:${randomBytes(16).toString("hex")}:${randomBytes(32).toString("hex")}`;
   const team = [
-    { id: "emp_nusrat", username: "nusrat.mb", name: "Nusrat Jahan", designation: "Sales & Support Executive", access: ["orders", "clients"] as const },
-    { id: "emp_tanvir", username: "tanvir.mb", name: "Tanvir Hasan", designation: "Inventory & Dispatch", access: ["orders", "products"] as const },
-    { id: "emp_farhan", username: "farhan.mb", name: "Farhan Ahmed", designation: "Content & Marketing", access: ["promotions", "products"] as const },
+    { id: "emp_nusrat", username: "nusrat.mb", name: "Nusrat Jahan", designation: "Sales & Support Executive", access: ["orders", "clients", "chat"] as const },
+    { id: "emp_tanvir", username: "tanvir.mb", name: "Tanvir Hasan", designation: "Inventory & Dispatch", access: ["orders", "products", "chat"] as const },
+    { id: "emp_farhan", username: "farhan.mb", name: "Farhan Ahmed", designation: "Content & Marketing", access: ["promotions", "products", "chat"] as const },
   ];
 
   return {

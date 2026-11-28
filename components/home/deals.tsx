@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { deals, toRef } from "@/lib/catalog";
+import { storeProducts } from "@/lib/backend";
 import { categoryTone } from "@/lib/tones";
 import { cn, discount } from "@/lib/utils";
 import { Price } from "@/components/product/product-card";
@@ -9,15 +10,17 @@ import { ProductVisual } from "@/components/product/product-visual";
 import { Carousel } from "./carousel";
 import { Countdown } from "./countdown";
 
-export function Deals() {
+export async function Deals() {
+  const offers = deals(await storeProducts());
+  if (!offers.length) return null;
   return (
-    <section aria-labelledby="deals-title" className="container-x reveal py-10 sm:py-12">
+    <section data-ruler-label="Deals" aria-labelledby="deals-title" className="container-x reveal py-10 sm:py-12">
       <div className="min-w-0">
         <h2 id="deals-title" className="section-title mb-5 flex items-center gap-4 after:mr-28 after:h-px after:flex-1 after:bg-line">
           Deals Of The Month
         </h2>
         <Carousel label="Deals of the month" item="basis-full md:basis-1/2 xl:basis-1/3" headerArrows className="-mx-2">
-          {deals().map((p) => {
+          {offers.map((p) => {
             const ref = toRef(p);
             const tone = categoryTone(p.category);
             const off = discount(p.price, p.oldPrice);
@@ -30,7 +33,7 @@ export function Deals() {
                 <div className="grid grid-cols-[42%_1fr] gap-x-4">
                   <Link href={`/products/${p.slug}`} tabIndex={-1} aria-hidden className="group relative aspect-square">
                     <span className="absolute inset-[10%] rounded-full bg-white/25 blur-2xl" />
-                    <ProductVisual slug={p.slug} alt={p.name} sizes="(min-width:768px) 200px, 40vw" inset="p-[6%]" className="transition-transform duration-500 group-hover:scale-105 group-hover:-rotate-2" />
+                    <ProductVisual slug={p.slug} image={p.image} alt={p.name} sizes="(min-width:768px) 200px, 40vw" inset="p-[6%]" className="transition-transform duration-500 group-hover:scale-105 group-hover:-rotate-2" />
                     {off > 0 && <OfferBadge off={off} dark={tone.dark} size="md" className="absolute -top-2 -left-2 z-10" />}
                   </Link>
 

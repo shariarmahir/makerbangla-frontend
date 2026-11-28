@@ -1,10 +1,49 @@
 import "server-only";
 import { refresh } from "next/cache";
+import { cookies } from "next/headers";
 import { z } from "zod";
 import { assertUser } from "./auth";
-import type { Section, User } from "./types";
+import type { CatalogItem, DashOrder, Quote, Section, User } from "./types";
+import { backendRequest, hasBackend } from "@/lib/backend";
+import { SESSION_COOKIE } from "./session";
+import { readDb } from "./db";
 
 export type Result<T = null> = { ok: true; data: T } | { ok: false; error: string };
+
+export async function teamRequest<T>(path: string, options: { body?: unknown; method?: string } = {}) {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (!token) return { ok: false, error: "Sign in to continue.", status: 401 } as const;
+  return backendRequest<T>(`/admin${path}`, { ...options, token });
+}
+
+export async function teamMutation<T>(path: string, body?: unknown, method = "POST"): Promise<Result<T>> {
+  const result = await teamRequest<T>(path, { body, method });
+  if (result.ok) refresh();
+  return result;
+}
+
+export async function teamData<T>(path: string): Promise<T> {
+  const result = await teamRequest<T>(path);
+  if (!result.ok) throw new Error(result.error);
+  return result.data;
+}
+
+export async function orderWorkspace() {
+  type Workspace = {
+    orders: DashOrder[];
+    quotes: Quote[];
+    products: Pick<CatalogItem, "slug" | "name" | "sku" | "price" | "stock">[];
+    team: { id: string; name: string; photo?: string }[];
+  };
+  if (hasBackend()) return teamData<Workspace>("/order-workspace");
+  const db = await readDb();
+  return {
+    orders: db.orders,
+    quotes: db.quotes,
+    products: db.products.filter((p) => p.active).map(({ slug, name, sku, price, stock }) => ({ slug, name, sku, price, stock })),
+    team: [{ id: "admin", name: db.profile.name, photo: db.profile.photo }, ...db.employees.filter((e) => e.active && e.access.includes("orders")).map(({ id, name, photo }) => ({ id, name, photo }))],
+  };
+}
 
 /**
  * Wraps every dashboard mutation: re-checks the session and access, validates input with the schema,

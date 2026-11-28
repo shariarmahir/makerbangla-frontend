@@ -2,9 +2,9 @@
 
 import type { Order } from "@/lib/order";
 
-/** Placed orders are kept on this device so the receipt page can be reopened, printed or downloaded. */
+/** Keep receipt details in the current browser tab. */
 const KEY = "mb:orders:v1";
-const ID = /^MB-\d{6}-[A-Z0-9]{5}$/;
+const ID = /^MB-\d{6}-(?:[A-Z0-9]{5}|[A-Z0-9]{12})$/;
 
 function isOrder(v: unknown): v is Order {
   if (!v || typeof v !== "object") return false;
@@ -22,7 +22,13 @@ function isOrder(v: unknown): v is Order {
 
 function readAll(): Order[] {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? "[]");
+    const saved = sessionStorage.getItem(KEY);
+    const legacy = localStorage.getItem(KEY);
+    const raw = JSON.parse(saved ?? legacy ?? "[]");
+    if (legacy !== null) {
+      if (saved === null && Array.isArray(raw)) sessionStorage.setItem(KEY, JSON.stringify(raw.filter(isOrder).slice(0, 10)));
+      localStorage.removeItem(KEY);
+    }
     return Array.isArray(raw) ? raw.filter(isOrder).slice(0, 10) : [];
   } catch {
     return [];
@@ -31,7 +37,7 @@ function readAll(): Order[] {
 
 export function saveOrder(order: Order) {
   try {
-    localStorage.setItem(KEY, JSON.stringify([order, ...readAll().filter((o) => o.id !== order.id)].slice(0, 10)));
+    sessionStorage.setItem(KEY, JSON.stringify([order, ...readAll().filter((o) => o.id !== order.id)].slice(0, 10)));
   } catch {
     /* storage blocked — the receipt still shows for this session via state */
   }

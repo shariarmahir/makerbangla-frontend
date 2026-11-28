@@ -1,14 +1,21 @@
 "use server";
 
+import { hasBackend } from "@/lib/backend";
+
 import { updateTag } from "next/cache";
 import { z } from "zod";
-import { idOf, run, str, UserError } from "../action";
+import { idOf, run, str, UserError, teamMutation } from "../action";
 import { log, mutate } from "../db";
 
 const ids = z.array(idOf).min(1).max(500);
 
 /** Approve (show on the store), hide, or send back to pending. Expires the home page's "reviews" cache. */
 export async function setReviewStatus(input: { ids: string[]; status: string }) {
+  if (hasBackend()) {
+    const result = await teamMutation<null>("/reviews/status", input, "POST");
+    if (result.ok) updateTag("reviews");
+    return result;
+  }
   return run("clients", z.object({ ids, status: z.enum(["pending", "approved", "hidden"]) }), input, ({ ids, status }, user) =>
     mutate((db) => {
       const hit = db.reviews.filter((r) => ids.includes(r.id));
@@ -22,6 +29,11 @@ export async function setReviewStatus(input: { ids: string[]; status: string }) 
 }
 
 export async function replyReview(input: { id: string; reply: string }) {
+  if (hasBackend()) {
+    const result = await teamMutation<null>(`/reviews/${encodeURIComponent(input.id)}/reply`, input, "POST");
+    if (result.ok) updateTag("reviews");
+    return result;
+  }
   return run("clients", z.object({ id: idOf, reply: str(400) }), input, ({ id, reply }, user) =>
     mutate((db) => {
       const r = db.reviews.find((x) => x.id === id);
@@ -35,6 +47,11 @@ export async function replyReview(input: { id: string; reply: string }) {
 }
 
 export async function deleteReviews(input: { ids: string[] }) {
+  if (hasBackend()) {
+    const result = await teamMutation<null>("/reviews/delete", input, "POST");
+    if (result.ok) updateTag("reviews");
+    return result;
+  }
   return run("clients", z.object({ ids }), input, ({ ids }, user) =>
     mutate((db) => {
       const before = db.reviews.length;

@@ -13,17 +13,19 @@ export const productImage = (slug: string) => `/images/products/${slug}.webp`;
 const cut = new Set<string>(cutouts);
 
 /** Best on-page visual: a transparent cut-out when one exists, otherwise the framed photo. */
-export const productVisual = (slug: string) =>
-  cut.has(slug) ? { src: `/images/cutouts/${slug}.webp`, cutout: true } : { src: productImage(slug), cutout: false };
+export const productVisual = (slug: string, image?: string) => {
+  if (image && image !== productImage(slug)) return { src: image, cutout: image.startsWith("/images/cutouts/") };
+  return cut.has(slug) ? { src: `/images/cutouts/${slug}.webp`, cutout: true } : { src: productImage(slug), cutout: false };
+};
 
-export const toRef = (p: Product): ProductRef => ({ slug: p.slug, name: p.name, price: p.price, image: productVisual(p.slug).src });
+export const toRef = (p: Product): ProductRef => ({ slug: p.slug, name: p.name, price: p.price, image: productVisual(p.slug, p.image).src });
 
 /* ── Brands ─────────────────────────────────────────────────────────── */
 
 export type Brand = { name: string; slug: string; count: number };
 
-export const brands: Brand[] = Object.entries(
-  products.reduce<Record<string, number>>((acc, p) => {
+export const brandsOf = (catalog: Product[]): Brand[] => Object.entries(
+  catalog.reduce<Record<string, number>>((acc, p) => {
     if (p.brand !== "Generic") acc[p.brand] = (acc[p.brand] ?? 0) + 1;
     return acc;
   }, {}),
@@ -31,22 +33,23 @@ export const brands: Brand[] = Object.entries(
   .map(([name, count]) => ({ name, slug: slugify(name), count }))
   .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 
+export const brands = brandsOf(products);
 export const getBrand = (slug: string) => brands.find((b) => b.slug === slug);
 
 export const getProduct = (slug: string) => products.find((p) => p.slug === slug);
 
 export const getCategory = (slug: string): Category | undefined => categories.find((c) => c.slug === slug);
 
-export const categoryCount = (slug: string) => products.filter((p) => p.category === slug).length;
+export const categoryCount = (slug: string, catalog = products) => catalog.filter((p) => p.category === slug).length;
 
-export const productsIn = (slug: string, limit = 4) => products.filter((p) => p.category === slug).slice(0, limit);
+export const productsIn = (slug: string, limit = 4, catalog = products) => catalog.filter((p) => p.category === slug).slice(0, limit);
 
-export const deals = () => products.filter((p) => p.oldPrice);
+export const deals = (catalog = products) => catalog.filter((p) => p.oldPrice);
 
-export const related = (p: Product, limit = 4) =>
+export const related = (p: Product, limit = 4, catalog = products) =>
   [
-    ...(p.worksWith ?? []).map(getProduct).filter((x): x is Product => !!x),
-    ...products.filter((x) => x.category === p.category && x.slug !== p.slug),
+    ...(p.worksWith ?? []).map((slug) => catalog.find((x) => x.slug === slug)).filter((x): x is Product => !!x),
+    ...catalog.filter((x) => x.category === p.category && x.slug !== p.slug),
   ]
     .filter((x, i, all) => all.findIndex((y) => y.slug === x.slug) === i)
     .slice(0, limit);
@@ -80,11 +83,11 @@ const pick = <T extends string>(v: string | undefined, allowed: readonly T[]) =>
   allowed.includes(v as T) ? (v as T) : undefined;
 
 /** Parse untrusted URL params into a whitelisted filter object. */
-export function parseFilters(sp: Record<string, string | string[] | undefined>): Filters {
+export function parseFilters(sp: Record<string, string | string[] | undefined>, availableBrands = brands): Filters {
   // The header search sends one combined "in" field (a category or a brand).
   const scope = one(sp.in);
   const catSlugs = categories.map((c) => c.slug);
-  const brandSlugs = brands.map((b) => b.slug);
+  const brandSlugs = availableBrands.map((b) => b.slug);
   return {
     q: (one(sp.q) ?? "").slice(0, 80),
     category: pick(one(sp.category), catSlugs) ?? pick(scope, catSlugs),
@@ -98,21 +101,16 @@ export function parseFilters(sp: Record<string, string | string[] | undefined>):
   };
 }
 
-const haystack = new Map(
-  products.map((p) => [
-    p.slug,
-    [
+const haystack = (p: Product) => [
       p.name, p.sku, p.brand, p.category, getCategory(p.category)?.name, p.summary,
       ...p.tags, ...(p.colors ?? []), ...(p.interfaces ?? []), p.voltage, ...p.applications, ...p.departments,
       ...p.specs.flat(), p.brand !== "Generic" ? "brand brands" : "",
-    ].join(" ").toLowerCase(),
-  ]),
-);
+].join(" ").toLowerCase();
 
-export function searchProducts(f: Filters) {
+export function searchProducts(f: Filters, catalog = products) {
   // Every term must match; "#tag" and "tag" both hit hashtags.
   const terms = f.q.toLowerCase().split(/\s+/).filter(Boolean);
-  const list = products.filter(
+  const list = catalog.filter(
     (p) =>
       (!f.category || p.category === f.category) &&
       (!f.brand || slugify(p.brand) === f.brand) &&
@@ -122,7 +120,7 @@ export function searchProducts(f: Filters) {
       (!f.application || p.applications.includes(f.application as never)) &&
       (!f.collection || (f.collection === "new" ? !!p.isNew : !!p.oldPrice)) &&
       terms.every((t) => {
-        const text = haystack.get(p.slug)!;
+        const text = haystack(p);
         return text.includes(t) || text.includes(t.replace(/^#/, ""));
       }),
   );

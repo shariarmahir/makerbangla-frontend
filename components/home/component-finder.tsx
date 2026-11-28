@@ -1,4 +1,5 @@
-import { applications, categories, interfaces, products, voltages } from "@/lib/data/catalog";
+import { applications, categories, interfaces, voltages } from "@/lib/data/catalog";
+import { storeProducts } from "@/lib/backend";
 import { FinderForm, type FinderField, type FinderRow } from "./finder-form";
 
 const fields: FinderField[] = [
@@ -9,12 +10,10 @@ const fields: FinderField[] = [
 ];
 
 // Compact index so the client can count matches live without shipping the catalog.
-const index: FinderRow[] = products.map((p) => [p.category, p.voltage ? [p.voltage] : [], p.interfaces ?? [], p.applications]);
-
-export function ComponentFinder() {
+export async function ComponentFinder() {
+  const index: FinderRow[] = (await storeProducts()).map((p) => [p.category, p.voltage ? [p.voltage] : [], p.interfaces ?? [], p.applications]);
   return (
-    <section aria-labelledby="finder-title" className="relative overflow-hidden bg-accent-yellow text-tile-navy">
-      <span aria-hidden className="absolute inset-y-0 right-0 w-1/3 bg-[repeating-linear-gradient(-45deg,rgb(0_0_0/0.045)_0_14px,transparent_14px_28px)]" />
+    <section data-ruler-avoid aria-labelledby="finder-title" className="relative bg-accent-yellow text-tile-navy">
       <FinderForm fields={fields} index={index} />
     </section>
   );

@@ -2,6 +2,7 @@ import { mutate } from "@/lib/admin/db";
 import { dayKey } from "@/lib/admin/metrics";
 import type { DayVisits } from "@/lib/admin/types";
 import { clientIp, limiter } from "@/lib/rate-limit";
+import { backendRequest, hasBackend } from "@/lib/backend";
 
 /** Country names for the ISO codes hosting platforms put in request headers. */
 const names = new Intl.DisplayNames(["en"], { type: "region" });
@@ -52,6 +53,11 @@ export async function POST(req: Request) {
     return new Response(null, { status: 204 });
   }
   if (typeof body.p !== "string" || !body.p.startsWith("/") || body.p.startsWith("/dashboard")) return new Response(null, { status: 204 });
+  if (hasBackend()) {
+    await backendRequest<null>("/visit", { body });
+    return new Response(null, { status: 204 });
+  }
+  if (process.env.NODE_ENV === "production") return new Response(null, { status: 204 });
 
   const code = (req.headers.get("x-vercel-ip-country") ?? req.headers.get("cf-ipcountry") ?? "").toUpperCase();
   let country = "Unknown";

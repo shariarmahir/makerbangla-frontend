@@ -30,7 +30,7 @@ function Card({ r, i, hidden }: { r: MarqueeReview; i: number; hidden?: boolean 
 
         <figcaption className="absolute inset-x-0 top-0 px-4 pt-5">
           <span className={cn("block text-[19px] leading-tight font-semibold tracking-tight", l.name)}>{r.name}</span>
-          {r.role && <span className={cn("mt-0.5 block text-[11.5px] font-medium", l.role)}>{r.role}</span>}
+          {r.role && <span className={cn("mt-0.5 block text-[12.5px] font-medium", l.role)}>{r.role}</span>}
         </figcaption>
 
         <div className="absolute inset-x-0 bottom-0 px-5 pb-6 text-white">

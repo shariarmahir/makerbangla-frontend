@@ -2,13 +2,15 @@ import { LandedCostCalculator, MarginConverter, PricingCalculator, TargetCalcula
 import { PageHeader } from "@/components/dashboard/ui";
 import { requireUser } from "@/lib/admin/auth";
 import { readDb } from "@/lib/admin/db";
-import { DAY, requestNow, totals } from "@/lib/admin/metrics";
+import { DAY, requestNow, totals, type FinanceWorkspace } from "@/lib/admin/metrics";
+import { teamData } from "@/lib/admin/action";
+import { hasBackend } from "@/lib/backend";
 
 export const metadata = { title: "Business calculator" };
 
 export default async function CalculatorPage() {
   await requireUser("finance");
-  const db = await readDb();
+  const db = hasBackend() ? await teamData<FinanceWorkspace>("/finance-workspace") : await readDb();
   const now = await requestNow();
   const last30 = totals(db, now - 30 * DAY, now + DAY);
   return (

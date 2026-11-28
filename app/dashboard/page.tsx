@@ -1,322 +1,281 @@
 import Link from "next/link";
 import { Approvals, type Decision } from "@/components/dashboard/approvals";
 import { Assignments } from "@/components/dashboard/assignments";
-import { Calendar, PinnedNotes } from "@/components/dashboard/calendar";
-import { Bars, BarChart, CalendarHeat, ComboChart, Funnel, Gauge, Legend, RadialRings, Ring, Sparkline } from "@/components/dashboard/charts";
+import { Calendar, PinnedNotes, TodayAgenda } from "@/components/dashboard/calendar";
 import { Icon } from "@/components/dashboard/icon";
 import { LeaveCard } from "@/components/dashboard/leave-card";
-import { dashNav } from "@/components/dashboard/nav";
-import { palette, seriesColors } from "@/components/dashboard/palette";
-import { TasksBoard } from "@/components/dashboard/tasks-board";
-import { Avatar, Card, Empty, Kpi, Pill, Table } from "@/components/dashboard/ui";
-import { MagicLink } from "@/components/ui/magic-button";
+import { Card, Empty, PageHeader, Pill, Table } from "@/components/dashboard/ui";
+import { teamData } from "@/lib/admin/action";
 import { requireUser } from "@/lib/admin/auth";
 import { readDb } from "@/lib/admin/db";
-import { categorySales, DAY, dayKey, delta, dueOf, monthly, paidOf, requestNow, sourceLabel, totals, traffic } from "@/lib/admin/metrics";
-import { orderStatuses, statusLabel, type Db, type User } from "@/lib/admin/types";
-import { categories } from "@/lib/data/catalog";
+import { dayKey, dueOf, paidOf, requestNow, sourceLabel, traffic } from "@/lib/admin/metrics";
+import { statusLabel, type Db, type TaskStatus, type User } from "@/lib/admin/types";
+import { hasBackend } from "@/lib/backend";
 import { bdt } from "@/lib/utils";
 
 export const metadata = { title: "Overview" };
 
-const greet = (now: number) => {
-  const h = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "Asia/Dhaka" }).format(now));
-  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : h < 21 ? "Good evening" : "Working late";
+type StaffOverview = Pick<Db, "orders" | "tasks" | "notes" | "leaves"> & {
+  team: { id: string; name: string; photo?: string }[];
 };
-const short = (n: number) => new Intl.NumberFormat("en-IN", { notation: "compact", maximumFractionDigits: 1 }).format(n);
-const people = (db: Db) => [{ id: "admin", name: db.profile.name, photo: db.profile.photo }, ...db.employees.filter((e) => e.active).map((e) => ({ id: e.id, name: e.name, photo: e.photo }))];
-const step = (s: string) => (orderStatuses as readonly string[]).indexOf(s);
+type OwnerOverview = StaffOverview & Pick<Db, "leads" | "products" | "activity" | "quotes"> & {
+  traffic: ReturnType<typeof traffic>;
+};
+
+const dateLabel = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Dhaka" });
+const shortDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Dhaka" });
+const activityDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Dhaka" });
+const countLabel = new Intl.NumberFormat("en-BD");
+const linkStyle = "inline-flex min-h-9 items-center gap-2 rounded-lg px-2.5 text-sm font-semibold text-tile-navy hover:bg-soft";
+const taskLabel: Record<TaskStatus, string> = { todo: "To do", doing: "In progress", review: "In review", done: "Completed" };
 
 export default async function OverviewPage() {
   const user = await requireUser();
-  const db = await readDb();
   const now = await requestNow();
-  return user.role === "admin" ? <AdminOverview db={db} user={user} now={now} /> : <StaffHome db={db} user={user} now={now} />;
+  if (!hasBackend()) {
+    const db = await readDb();
+    const team = [{ id: "admin", name: db.profile.name, photo: db.profile.photo }, ...db.employees.filter((person) => person.active).map(({ id, name, photo }) => ({ id, name, photo }))];
+    if (user.role === "admin") return <AdminOverview db={{ ...db, team, traffic: traffic(db, now, 30) }} user={user} now={now} />;
+    return <StaffHome db={{ ...db, team }} user={user} now={now} />;
+  }
+
+  const isOwner = user.role === "admin";
+  const workspace = Promise.all([
+    isOwner || user.access.includes("orders") ? teamData<Db["orders"]>("/orders") : [],
+    teamData<Db["tasks"]>("/tasks"),
+    teamData<Db["notes"]>("/notes"),
+    teamData<Db["leaves"]>("/leaves"),
+    teamData<StaffOverview["team"]>("/people"),
+  ]).then(([orders, tasks, notes, leaves, team]) => ({ orders, tasks, notes, leaves, team }));
+
+  if (!isOwner) return <StaffHome db={await workspace} user={user} now={now} />;
+
+  const [db, leads, products, activity, statistics, quotes] = await Promise.all([
+    workspace,
+    teamData<Db["leads"]>("/leads"),
+    teamData<Db["products"]>("/products"),
+    teamData<Db["activity"]>("/activity"),
+    teamData<OwnerOverview["traffic"]>("/metrics/traffic?days=30"),
+    teamData<Db["quotes"]>("/quotes"),
+  ]);
+  return <AdminOverview db={{ ...db, leads, products, activity, quotes, traffic: statistics }} user={user} now={now} />;
 }
 
-function Hero({ user, now, line, children }: { user: User; now: number; line: string; children?: React.ReactNode }) {
+function OverviewMetrics({ entries }: { entries: { label: string; value: string; detail: string; href: string }[] }) {
   return (
-    <section className="dash-rise relative isolate overflow-hidden rounded-[26px] bg-tile-navy p-6 text-white sm:p-7">
-      <span aria-hidden className="absolute -top-24 -right-10 -z-10 size-72 rounded-full bg-brand/50 blur-3xl" />
-      <span aria-hidden className="absolute -bottom-28 left-1/3 -z-10 size-64 rounded-full bg-tile-yellow/20 blur-3xl" />
-      <div className="flex flex-wrap items-center justify-between gap-5">
-        <div className="flex items-center gap-4">
-          <Avatar name={user.name} photo={user.photo} size={58} className="ring-4 ring-white/20" />
-          <div>
-            <h1 className="text-[clamp(1.4rem,2.6vw,2rem)] leading-tight font-black tracking-tight text-tile-yellow">{greet(now)}, {user.role === "admin" ? user.name : user.name.split(" ")[0]}!</h1>
-            <p className="mt-1 text-[13.5px] text-white/80">{line}</p>
-          </div>
-        </div>
-        {children && <div className="flex flex-wrap gap-2">{children}</div>}
-      </div>
+    <section aria-label="Key totals" className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line xl:grid-cols-4">
+      {entries.map(({ label, value, detail, href }) => (
+        <Link key={label} href={href} className="relative block min-w-0 bg-white px-3 py-3 text-ink transition-colors hover:bg-soft focus-visible:z-10 sm:px-5 sm:py-4">
+          <span className="flex items-center justify-between gap-2 text-sm font-semibold text-subtle">
+            {label}<Icon name="arrow-right" className="size-4 text-tile-navy" />
+          </span>
+          <strong className="mt-2 block break-words text-xl font-bold tracking-tight tabular-nums sm:text-2xl">{value}</strong>
+          <span className="mt-1 block text-xs leading-relaxed text-subtle">{detail}</span>
+        </Link>
+      ))}
     </section>
   );
 }
 
-/** The owner's cockpit: decisions first, then money, orders, customers and the team. */
-function AdminOverview({ db, user, now }: { db: Db; user: User; now: number }) {
+function WorkspaceLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return <Link href={href} className={linkStyle}>{children}<Icon name="arrow-right" className="size-3.5" /></Link>;
+}
+
+const fulfilment = [
+  { status: "pending", label: "Awaiting approval", action: "Review new orders" },
+  { status: "confirmed", label: "Ready to pack", action: "Open approved orders" },
+  { status: "packed", label: "Ready for handoff", action: "Open packed orders" },
+  { status: "shipped", label: "With courier", action: "Open shipped orders" },
+] as const;
+
+function AdminOverview({ db, user, now }: { db: OwnerOverview; user: User; now: number }) {
   const today = dayKey(now);
-  const monthStart = Date.parse(`${today.slice(0, 7)}-01T00:00:00+06:00`);
-  const prevStart = Date.parse(`${new Date(monthStart - DAY).toISOString().slice(0, 7)}-01T00:00:00+06:00`);
-  const cur = totals(db, monthStart, now + DAY);
-  const prev = totals(db, prevStart, monthStart);
-  const m = monthly(db, now);
-  const t = traffic(db, now, 30);
-  const count = (s: string) => db.orders.filter((o) => o.status === s).length;
-  const pipeline = [
-    { label: "New", value: count("pending"), color: palette.yellow },
-    { label: "Approved", value: count("confirmed"), color: palette.sky },
-    { label: "Packed", value: count("packed"), color: palette.blue },
-    { label: "On the way", value: count("shipped"), color: palette.navy },
-  ];
-  const open = pipeline.reduce((n, x) => n + x.value, 0);
-  const receivable = db.orders.reduce((n, o) => n + dueOf(o), 0);
-  const yearSales = m.sales.reduce((a, b) => a + b, 0), yearCollected = m.collected.reduce((a, b) => a + b, 0);
-  const cats = categorySales(db, now - 90 * DAY).slice(0, 6);
-  const catName = (s: string) => categories.find((c) => c.slug === s)?.name ?? s;
-  const team = people(db).slice(1);
-  const lastMonths = (arr: number[]) => arr.slice(-6);
-
-  // Everything that waits on the owner's yes or no.
+  const month = today.slice(0, 7);
+  const invoices = db.orders.filter((order) => order.status !== "cancelled" && order.status !== "pending" && dueOf(order) > 0);
+  const receivable = invoices.reduce((sum, order) => sum + dueOf(order), 0);
+  const cash = db.orders.flatMap((order) => order.payments).reduce((sum, payment) => (dayKey(Date.parse(payment.at)).startsWith(month) ? sum + payment.amount : sum), 0);
+  const lowStock = db.products.filter((product) => product.stock > 0 && product.stock <= 5).length;
+  const reviews = db.tasks.filter((task) => task.status === "review").length;
+  const draft = db.quotes.filter((quote) => quote.status === "draft").length;
+  const ready = db.quotes.filter((quote) => quote.status === "approved").length;
+  const pendingOrders = db.orders.filter((order) => order.status === "pending");
+  const team = new Map(db.team.map((person) => [person.id, person.name]));
   const decisions: Decision[] = [
-    ...db.orders.filter((o) => o.status === "pending").map((o) => ({ kind: "order" as const, id: o.id, title: o.customer.name, sub: `${o.id} · ${o.lines.reduce((n, l) => n + l.qty, 0)} item${o.lines.reduce((n, l) => n + l.qty, 0) === 1 ? "" : "s"} · ${sourceLabel(o.source)}`, amount: o.total, at: o.createdAt })),
-    ...db.leaves.filter((l) => l.status === "pending").map((l) => ({ kind: "leave" as const, id: l.id, title: db.employees.find((e) => e.id === l.employeeId)?.name ?? "Team member", sub: `${l.from}${l.to !== l.from ? ` → ${l.to}` : ""} · ${l.reason}`, at: l.createdAt })),
-    ...db.leads.filter((l) => !l.approved && l.status === "new").map((l) => ({ kind: "lead" as const, id: l.id, title: l.name, sub: `${l.org ? `${l.org} · ` : ""}${sourceLabel(l.source)} · ${l.country}`, amount: l.value, at: l.createdAt })),
+    ...pendingOrders.map((order): Decision => ({ kind: "order", id: order.id, title: order.customer.name, sub: `${order.id} · ${sourceLabel(order.source)}`, amount: order.total, at: order.createdAt })),
+    ...db.leaves.filter((leave) => leave.status === "pending").map((leave): Decision => ({ kind: "leave", id: leave.id, title: team.get(leave.employeeId) ?? "Team member", sub: `${leave.from}${leave.to !== leave.from ? ` to ${leave.to}` : ""} · ${leave.reason}`, at: leave.createdAt })),
+    ...db.leads.filter((lead) => !lead.approved && lead.status === "new").map((lead): Decision => ({ kind: "lead", id: lead.id, title: lead.name, sub: [lead.org, sourceLabel(lead.source), lead.country].filter(Boolean).join(" · "), amount: lead.value, at: lead.createdAt })),
   ].sort((a, b) => b.at.localeCompare(a.at));
-
-  // 30-day conversion: of the orders placed, how many reached each step.
-  const recent = db.orders.filter((o) => Date.parse(o.createdAt) > now - 30 * DAY);
-  const reached = (s: string) => recent.filter((o) => o.status !== "cancelled" && step(o.status) >= step(s)).length;
-  const funnel = [
-    { label: "Placed", value: recent.length, color: palette.yellow },
-    { label: "Approved", value: reached("confirmed"), color: palette.sky },
-    { label: "Packed", value: reached("packed"), color: palette.blue },
-    { label: "Shipped", value: reached("shipped"), color: palette.navy },
-    { label: "Delivered", value: reached("delivered"), color: palette.midnight },
-  ];
-  const from = dayKey(now - 181 * DAY);
-  const daily = new Map<string, number>();
-  for (const o of db.orders) {
-    const d = dayKey(Date.parse(o.createdAt));
-    if (d >= from) daily.set(d, (daily.get(d) ?? 0) + 1);
-  }
-  const heatTotal = [...daily.values()].reduce((a, b) => a + b, 0);
+  const notes = db.notes.filter((note) => note.owner === user.id);
+  const sourceSummary = db.traffic.sources.slice(0, 4);
+  const recentOrders = [...db.orders].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 7);
 
   return (
     <div className="space-y-5">
-      <Hero user={user} now={now} line={`${decisions.length ? `${decisions.length} decision${decisions.length === 1 ? "" : "s"} waiting for you` : "Nothing waiting on you"} · ${open} order${open === 1 ? "" : "s"} in progress · ${bdt(receivable)} to collect`}>
-        <MagicLink href="/dashboard/orders" variant="accent" size="sm"><Icon name="cart" className="size-4" /> Review orders{pipeline[0].value ? ` · ${pipeline[0].value}` : ""}</MagicLink>
-        <MagicLink href="/dashboard/invoices?new=1" variant="light" size="sm"><Icon name="file-pen-line" className="size-4" /> Create invoice</MagicLink>
-        <MagicLink href="/dashboard/products?new=1" variant="light" size="sm"><Icon name="box" className="size-4" /> Add product</MagicLink>
-        <MagicLink href="/dashboard/finance" variant="brand" size="sm"><Icon name="file-chart-line" className="size-4" /> Reports</MagicLink>
-        <MagicLink href="/dashboard/calculator" variant="brand" size="sm"><Icon name="badge-percent" className="size-4" /> Calculator</MagicLink>
-      </Hero>
+      <PageHeader title="Operations overview" description={dateLabel.format(now)}>
+        <WorkspaceLink href="/dashboard/orders?tab=history">Order history</WorkspaceLink>
+        <Link href="/dashboard/invoices?new=1" className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-tile-yellow px-3.5 text-sm font-bold text-tile-navy hover:bg-tile-butter">
+          <Icon name="plus" className="size-4" /> Create invoice
+        </Link>
+      </PageHeader>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
-        <Kpi icon="trending-up" label="Sales this month" value={bdt(cur.sales)} delta={delta(cur.sales, prev.sales)} tone="blue" spark={<Sparkline values={lastMonths(m.sales)} className="h-11" />} />
-        <Kpi icon="wallet" label="Cash collected" value={bdt(cur.collected)} delta={delta(cur.collected, prev.collected)} tone="yellow" spark={<Sparkline values={lastMonths(m.collected)} color={palette.yellow} className="h-11" />} />
-        <Kpi icon="cart" label="Orders this month" value={String(cur.orders)} delta={delta(cur.orders, prev.orders)} tone="navy" spark={<Sparkline values={lastMonths(m.orders)} color={palette.navy} className="h-11" />} />
-        <Kpi icon="eye" label="Visitors · 30 days" value={short(t.totalVisits)} delta={delta(t.totalVisits, t.prevVisits)} tone="coral" spark={<Sparkline values={t.visits} color={palette.coral} className="h-11" />} />
-      </div>
+      <OverviewMetrics entries={[
+        { label: "Cash collected", value: bdt(cash), detail: "This month", href: "/dashboard/finance" },
+        { label: "Outstanding invoices", value: bdt(receivable), detail: `${countLabel.format(invoices.length)} with a balance`, href: "/dashboard/invoices" },
+        { label: "Low stock", value: countLabel.format(lowStock), detail: "Products with one to five units left", href: "/dashboard/products?stock=low" },
+        { label: "Task reviews", value: countLabel.format(reviews), detail: "Submissions awaiting a decision", href: "/dashboard/tasks" },
+      ]} />
 
-      <div className="grid gap-4 xl:grid-cols-[1.5fr_1fr]">
-        <Card icon="clipboard-check" title="Needs your decision" action={decisions.length > 0 && <span className="rounded-full bg-tile-coral px-2.5 py-1 text-[11px] font-black text-white tabular-nums">{decisions.length}</span>}>
+      <div className="grid gap-4 xl:grid-cols-[1.25fr_1fr]">
+        <Card title="Approvals" action={<Pill tone={decisions.length ? "pending" : "neutral"}>{decisions.length} pending</Pill>}>
           <Approvals items={decisions} />
         </Card>
-        <Card icon="truck" title="Live order pipeline" action={<Link href="/dashboard/orders" className="flex items-center gap-1 text-[12px] font-black text-brand hover:underline">Board <Icon name="arrow-right" className="size-3.5" /></Link>}>
-          <div className="flex flex-col items-center gap-5 sm:flex-row">
-            <RadialRings data={pipeline} max={Math.max(1, open)} center={String(open)} sub="in progress" size={190} />
-            <ul className="w-full space-y-2">
-              {pipeline.map((x) => (
-                <li key={x.label} className="flex items-center gap-2.5 rounded-xl bg-soft/70 px-3 py-2 text-[12.5px] font-bold text-ink">
-                  <span className="size-2.5 rounded-full" style={{ background: x.color }} />
-                  {x.label}
-                  <span className="ml-auto font-black tabular-nums">{x.value}</span>
-                </li>
-              ))}
-              <li className="flex gap-2 pt-1 text-[11.5px] font-bold">
-                <span className="flex-1 rounded-xl bg-tile-navy/8 px-3 py-2 text-tile-navy">Delivered <b className="float-right tabular-nums">{count("delivered")}</b></span>
-                <span className="flex-1 rounded-xl bg-tile-coral/10 px-3 py-2 text-sale">Cancelled <b className="float-right tabular-nums">{count("cancelled")}</b></span>
-              </li>
-            </ul>
-          </div>
-        </Card>
-      </div>
-
-      <div className="grid gap-4 xl:grid-cols-[2fr_1fr]">
-        <Card icon="chart-column-increasing" title="Revenue analysis">
-          <ComboChart labels={m.labels} bars={{ name: "Sales", color: palette.blue, values: m.sales }} area={{ name: "Collected", color: palette.yellow, values: m.collected }} line={{ name: "Expenses", color: palette.coral, values: m.expenses }} height={350} />
-        </Card>
-        <Card icon="circle-gauge" title="Order conversion · 30 days">
-          <Funnel steps={funnel} height={340} />
-        </Card>
-      </div>
-
-      <div className="grid gap-4 xl:grid-cols-[2fr_1fr]">
-        <Card icon="calendar-days" title="Orders per day · 6 months" action={<span className="text-[11.5px] font-bold text-subtle tabular-nums">{heatTotal} orders</span>}>
-          <CalendarHeat days={[...daily]} from={from} to={today} height={262} />
-        </Card>
-        <Card icon="gauge" title="Business health">
-          <div className="grid grid-cols-2 gap-x-3 gap-y-1">
-            <Gauge value={yearCollected} max={yearSales} label="Cash collection" color={palette.blue} />
-            <Gauge value={count("delivered")} max={db.orders.filter((o) => o.status !== "cancelled").length} label="Orders fulfilled" color={palette.yellow} />
-            <Gauge value={db.tasks.filter((x) => x.status === "done").length} max={db.tasks.length} label="Tasks done" color={palette.navy} />
-            <Gauge value={db.products.filter((p) => p.stock > 5).length} max={db.products.length} label="Healthy stock" color={palette.coral} />
-          </div>
-        </Card>
-      </div>
-
-      <div className="grid gap-4 md:grid-cols-3">
-        {[
-          { label: "Profit this month", value: bdt(cur.profit), ring: cur.collected ? (cur.profit / cur.collected) * 100 : 0, note: "margin on cash", color: palette.blue, spark: lastMonths(m.profit) },
-          { label: "Average order value", value: bdt(cur.avg), ring: yearSales ? (yearCollected / yearSales) * 100 : 0, note: "of 12-month sales collected", color: palette.yellow, spark: lastMonths(m.sales.map((s, i) => (m.orders[i] ? s / m.orders[i] : 0))) },
-          { label: "Returning visitors", value: short(t.returning), ring: t.totalVisits ? (t.returning / t.totalVisits) * 100 : 0, note: "of 30-day visits", color: palette.navy, spark: t.visits.slice(-12) },
-        ].map((k) => (
-          <Card key={k.label}>
-            <div className="flex items-center gap-4">
-              <Ring value={k.ring} color={k.color} size={64} label={k.label} />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[12px] font-bold text-subtle">{k.label}</p>
-                <p className="truncate text-[1.3rem] leading-tight font-black text-ink tabular-nums">{k.value}</p>
-                <p className="truncate text-[11px] font-semibold text-subtle">{Math.round(k.ring)}% {k.note}</p>
-              </div>
-            </div>
-            <Sparkline values={k.spark} color={k.color} className="mt-2 h-11" />
-          </Card>
-        ))}
-      </div>
-
-      <div className="grid gap-4 xl:grid-cols-[1.4fr_1fr_1fr]">
-        <Card icon="chart-column-increasing" title="Sales vs expenses" action={<Legend items={[{ name: "Sales", color: palette.blue }, { name: "Expenses", color: palette.yellow }]} />}>
-          <BarChart labels={m.labels} series={[{ name: "Sales", color: palette.blue, values: m.sales }, { name: "Expenses", color: palette.yellow, values: m.expenses }]} format="compact" height={250} />
-        </Card>
-        <Card icon="boxes" title="Top categories · 90 days">
-          <Bars items={cats.map(([c, v], i) => ({ label: catName(c), value: v, note: short(v), color: seriesColors[i % seriesColors.length] }))} />
-        </Card>
-        <Card icon="users-round" title="Team workload" action={<Link href="/dashboard/team" className="text-[12px] font-black text-brand hover:underline">Team</Link>}>
-          <ul className="space-y-3.5">
-            {team.length === 0 && <li className="text-[12.5px] font-semibold text-subtle">Add team members in Team.</li>}
-            {team.map((p) => {
-              const mine = db.tasks.filter((x) => x.assignee === p.id);
-              const done = mine.filter((x) => x.status === "done").length;
-              const handling = db.orders.filter((o) => o.assignee === p.id && ["confirmed", "packed", "shipped"].includes(o.status)).length;
-              const pct = mine.length ? Math.round((done / mine.length) * 100) : 0;
+        <Card title="Order fulfilment" action={<WorkspaceLink href="/dashboard/orders?tab=board">Open board</WorkspaceLink>}>
+          <ul className="divide-y divide-line">
+            {fulfilment.map(({ status, label, action }) => {
+              const count = db.orders.filter((order) => order.status === status).length;
               return (
-                <li key={p.id} className="flex items-center gap-3">
-                  <Avatar name={p.name} photo={p.photo} size={34} />
-                  <div className="min-w-0 flex-1">
-                    <p className="flex justify-between gap-2 text-[12.5px] font-black text-ink"><span className="truncate">{p.name}</span><span className="shrink-0 text-[11px] text-subtle tabular-nums">{done}/{mine.length} tasks · {handling} orders</span></p>
-                    <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-soft"><div className="chart-grow-x h-full rounded-full bg-linear-to-r from-brand to-tile-navy" style={{ width: `${Math.max(3, pct)}%` }} /></div>
-                  </div>
+                <li key={status}>
+                  <Link href={`/dashboard/orders?status=${status}`} aria-label={`${action}, ${count} orders`} className="flex min-h-11 items-center gap-3 px-1 text-sm hover:bg-soft sm:px-2">
+                    <span className="flex-1 font-semibold text-ink">{label}</span>
+                    <Pill tone={count && status === "pending" ? "pending" : "neutral"}>{count}</Pill>
+                    <Icon name="arrow-right" className="size-4 text-subtle" />
+                  </Link>
                 </li>
               );
             })}
           </ul>
+          <div className="mt-3 flex flex-wrap gap-2 border-t border-line pt-3">
+            <WorkspaceLink href="/dashboard/orders?status=delivered">Delivered</WorkspaceLink>
+            <WorkspaceLink href="/dashboard/orders?tab=products">Track products by SKU</WorkspaceLink>
+          </div>
         </Card>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[2fr_1fr]">
-        <Card icon="history" title="Recent orders" action={<Link href="/dashboard/orders?tab=list" className="flex items-center gap-1 text-[12px] font-black text-brand hover:underline">All orders <Icon name="arrow-right" className="size-3.5" /></Link>}>
-          <Table head={["Order", "Customer", "Source", "Total", "Paid", "Status"]}>
-            {db.orders.slice(0, 7).map((o) => (
-              <tr key={o.id}>
-                <td className="font-black text-ink">{o.id}<span className="block text-[11px] font-semibold text-subtle">{new Date(o.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Dhaka" })}</span></td>
-                <td><span className="flex items-center gap-2 font-bold text-ink"><Avatar name={o.customer.name} size={28} />{o.customer.name}</span></td>
-                <td className="font-semibold text-subtle">{sourceLabel(o.source)}</td>
-                <td className="font-black text-ink tabular-nums">{bdt(o.total)}</td>
-                <td className="font-semibold tabular-nums">{bdt(paidOf(o))}</td>
-                <td><Pill tone={o.status}>{statusLabel[o.status]}</Pill></td>
+      <Card title="Recent orders" action={<WorkspaceLink href="/dashboard/orders">All orders</WorkspaceLink>}>
+        {recentOrders.length === 0 ? <Empty>No orders yet.</Empty> : (
+          <Table head={["Order", "Customer", "Total", "Paid", "Status"]}>
+            {recentOrders.map((order) => (
+              <tr key={order.id}>
+                <td>
+                  <Link href={`/dashboard/orders?order=${encodeURIComponent(order.id)}`} className="font-semibold text-brand-strong hover:underline">{order.id}</Link>
+                  <time dateTime={order.createdAt} className="block text-xs text-subtle">{shortDate.format(Date.parse(order.createdAt))}</time>
+                </td>
+                <td>{order.customer.name}</td>
+                <td className="font-semibold text-ink tabular-nums">{bdt(order.total)}</td>
+                <td className="tabular-nums">{bdt(paidOf(order))}</td>
+                <td><Pill tone={order.status}>{statusLabel[order.status]}</Pill></td>
               </tr>
             ))}
           </Table>
+        )}
+      </Card>
+
+      <div className="grid gap-4 xl:grid-cols-3">
+        <Card title="Sales documents">
+          <p className="text-sm text-subtle">{draft} quotations to approve and {ready} ready to send.</p>
+          <div className="mt-2 flex flex-wrap gap-x-2">
+            <WorkspaceLink href="/dashboard/orders?tab=quotes">Quotations</WorkspaceLink>
+            <WorkspaceLink href="/dashboard/invoices">Invoices & receipts</WorkspaceLink>
+          </div>
         </Card>
-        <Card icon="calendar-check-2" title="Calendar">
-          <Calendar notes={db.notes.filter((n) => n.owner === user.id)} today={today} compact />
+        <Card title="Marketing · last 30 days">
+          <p className="text-sm text-subtle"><strong className="font-bold text-ink">{countLabel.format(db.traffic.totalVisits)} visits</strong><span className="mx-2 text-subtle">·</span>{countLabel.format(db.traffic.returning)} returning</p>
+          {sourceSummary.length > 0 && (
+            <dl className="my-2 grid grid-cols-[1fr_auto] gap-x-2 gap-y-1 text-sm">
+              {sourceSummary.map(([source, count]) => (
+                <div key={source} className="contents"><dt className="truncate text-subtle">{sourceLabel(source)}</dt><dd className="text-right font-semibold tabular-nums">{countLabel.format(count)}</dd></div>
+              ))}
+            </dl>
+          )}
+          <div className="mt-2 flex flex-wrap gap-x-2">
+            <WorkspaceLink href="/dashboard/promotions">Promotions</WorkspaceLink>
+            <WorkspaceLink href="/dashboard/clients">Clients & leads</WorkspaceLink>
+          </div>
+        </Card>
+        <Card title="Team & access">
+          <TodayAgenda notes={notes} today={today} />
+          <div className="mt-2 flex flex-wrap gap-x-2">
+            <WorkspaceLink href="/dashboard/tasks">Tasks & calendar</WorkspaceLink>
+            <WorkspaceLink href="/dashboard/team">Manage people</WorkspaceLink>
+          </div>
         </Card>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-2">
-        <Card icon="bookmark" title="Pinned notes"><PinnedNotes notes={db.notes.filter((n) => n.owner === user.id)} /></Card>
-        <Card icon="zap" title="Recent activity">
-          <ul className="space-y-3">
-            {db.activity.length === 0 && <li className="text-[12.5px] font-semibold text-subtle">Changes made in the dashboard show up here.</li>}
-            {db.activity.slice(0, 7).map((a) => (
-              <li key={a.id} className="flex gap-3 text-[12.5px]">
-                <Avatar name={a.who} size={28} />
-                <p className="min-w-0 leading-snug text-ink-2"><b className="text-ink">{a.who}</b> {a.text}<span className="block text-[11px] font-semibold text-subtle">{new Date(a.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Dhaka" })}</span></p>
+      <Card title="Recent activity">
+        {db.activity.length === 0 ? <Empty>Dashboard changes will appear here.</Empty> : (
+          <ul className="divide-y divide-line">
+            {db.activity.slice(0, 7).map((entry) => (
+              <li key={entry.id} className="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1 py-2.5 text-sm">
+                <p className="min-w-0 break-words text-ink-2"><strong className="text-ink">{entry.who}</strong> {entry.text}</p>
+                <time dateTime={entry.at} className="text-xs text-subtle">{activityDate.format(Date.parse(entry.at))}</time>
               </li>
             ))}
           </ul>
-        </Card>
-      </div>
+        )}
+      </Card>
     </div>
   );
 }
 
-/** Employee home: today's tasks, the orders they handle, and shortcuts to their areas. */
-function StaffHome({ db, user, now }: { db: Db; user: User; now: number }) {
+function StaffHome({ db, user, now }: { db: StaffOverview; user: User; now: number }) {
   const today = dayKey(now);
-  const mine = db.tasks.filter((t) => t.assignee === user.id);
-  const links = dashNav.filter((n) => n.area && n.area !== "admin" && user.access.includes(n.area));
-  const queue = user.access.includes("orders") ? db.orders.filter((o) => o.assignee === user.id && ["confirmed", "packed", "shipped"].includes(o.status)) : [];
-  const open = mine.filter((t) => t.status !== "done").length;
+  const assigned = db.tasks.filter((task) => task.assignee === user.id);
+  const active = assigned.filter((task) => task.status !== "done" && task.response !== "declined");
+  const deadlines = active.filter((task) => task.status !== "review" && task.response !== "pending");
+  const overdue = deadlines.filter((task) => task.due && task.due < today).length;
+  const queue = user.access.includes("orders") ? db.orders.filter((order) => order.assignee === user.id && ["confirmed", "packed", "shipped"].includes(order.status)) : [];
+  const notes = db.notes.filter((note) => note.owner === user.id);
+  const events = db.notes.filter((note) => note.owner === user.id || (note.owner === "admin" && (note.audience === "team" || note.audience === user.id)));
   return (
     <div className="space-y-5">
-      <Hero user={user} now={now} line={`${user.title} · ${open} open task${open === 1 ? "" : "s"}${queue.length ? ` · ${queue.length} order${queue.length === 1 ? "" : "s"} to handle` : ""}`}>
-        {queue.length > 0 && <MagicLink href="/dashboard/orders" variant="accent" size="sm"><Icon name="truck" className="size-4" /> My orders · {queue.length}</MagicLink>}
-        <MagicLink href="/dashboard/tasks" variant="light" size="sm"><Icon name="calendar-check-2" className="size-4" /> Tasks & calendar</MagicLink>
-      </Hero>
-
-      <Assignments tasks={mine.filter((t) => t.response === "pending")} from={Object.fromEntries(people(db).map((p) => [p.id, p.name]))} />
-
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
-        <Kpi icon="clipboard-check" label="Open tasks" value={String(open)} tone="blue" />
-        <Kpi icon="alarm-clock" label="Due today" value={String(mine.filter((t) => t.due === today && t.status !== "done").length)} tone="yellow" />
-        <Kpi icon="hourglass" label="In review" value={String(mine.filter((t) => t.status === "review").length)} tone="navy" />
-        <Kpi icon="circle-check" label="Completed" value={String(mine.filter((t) => t.status === "done").length)} tone="coral" />
+      <PageHeader title="My workspace" description={dateLabel.format(now)}>
+        <WorkspaceLink href="/dashboard/tasks">Tasks & calendar</WorkspaceLink>
+      </PageHeader>
+      <Assignments tasks={assigned.filter((task) => task.response === "pending")} from={Object.fromEntries(db.team.map((person) => [person.id, person.name]))} />
+      <OverviewMetrics entries={[
+        { label: "Open tasks", value: countLabel.format(active.length), detail: "Assigned to you", href: "/dashboard/tasks" },
+        { label: "Due today", value: countLabel.format(deadlines.filter((task) => task.due === today).length), detail: overdue ? `${overdue} overdue` : "No overdue tasks", href: "/dashboard/tasks" },
+        { label: "In review", value: countLabel.format(active.filter((task) => task.status === "review").length), detail: "Submitted for approval", href: "/dashboard/tasks" },
+        { label: "Completed", value: countLabel.format(assigned.filter((task) => task.status === "done").length), detail: "Finished assignments", href: "/dashboard/tasks" },
+      ]} />
+      <div className="grid gap-4 xl:grid-cols-2">
+        <Card title="My tasks" action={<WorkspaceLink href="/dashboard/tasks">Open task board</WorkspaceLink>}>
+          {active.length === 0 ? <Empty>No open assignments.</Empty> : (
+            <ul className="divide-y divide-line">
+              {active.slice(0, 7).map((task) => (
+                <li key={task.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
+                  <span className="min-w-0 flex-1 break-words font-semibold text-ink">{task.title}{task.due && <span className="block text-xs font-normal text-subtle">Due {shortDate.format(Date.parse(`${task.due}T00:00:00+06:00`))}</span>}</span>
+                  <Pill tone={task.response === "pending" ? "pending" : "neutral"}>{task.response === "pending" ? "Awaiting acceptance" : taskLabel[task.status]}</Pill>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+        <Card title="Today's agenda"><TodayAgenda notes={events} today={today} /></Card>
       </div>
-
-      {links.length > 0 && (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          {links.map(({ href, label, icon }) => (
-            <Link key={href} href={href} className="dash-rise group flex items-center gap-3 rounded-[18px] bg-white p-4 ring-1 ring-line transition-[box-shadow,translate] hover:-translate-y-0.5 hover:shadow-[0_16px_30px_-22px_rgb(14_31_77/0.7)]">
-              <span className="grid size-10 place-items-center rounded-xl bg-tile-sky text-tile-navy"><Icon name={icon} className="size-5" /></span>
-              <span className="text-[13px] font-black text-ink">{label}</span>
-              <Icon name="arrow-right" className="ml-auto size-4 text-brand" />
-            </Link>
-          ))}
-        </div>
-      )}
-
       {user.access.includes("orders") && (
-        <Card icon="truck" title="Orders I'm handling" action={<Link href="/dashboard/orders" className="flex items-center gap-1 text-[12px] font-black text-brand hover:underline">Open board <Icon name="arrow-right" className="size-3.5" /></Link>}>
-          {queue.length === 0 ? (
-            <Empty>No orders assigned to you right now.</Empty>
-          ) : (
-            <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-              {queue.slice(0, 9).map((o) => (
-                <li key={o.id} className="flex items-center gap-3 rounded-2xl bg-soft/70 p-3">
-                  <Avatar name={o.customer.name} size={32} />
-                  <span className="min-w-0 flex-1">
-                    <b className="block truncate text-[12.5px] text-ink">{o.customer.name}</b>
-                    <span className="block truncate text-[11px] font-semibold text-subtle">{o.id} · {bdt(o.total)}</span>
+        <Card title="Orders I'm handling" action={<WorkspaceLink href="/dashboard/orders">Open orders</WorkspaceLink>}>
+          {queue.length === 0 ? <Empty>No orders assigned to you right now.</Empty> : (
+            <ul className="divide-y divide-line">
+              {queue.slice(0, 7).map((order) => (
+                <li key={order.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                  <span className="min-w-0 break-words font-semibold text-ink">
+                    {order.customer.name}
+                    <span className="block text-xs font-normal text-subtle">
+                      <Link href={`/dashboard/orders?order=${encodeURIComponent(order.id)}`} className="font-semibold text-brand-strong hover:underline">{order.id}</Link> · {bdt(order.total)}
+                    </span>
                   </span>
-                  <Pill tone={o.status}>{statusLabel[o.status]}</Pill>
+                  <Pill tone={order.status}>{statusLabel[order.status]}</Pill>
                 </li>
               ))}
             </ul>
           )}
         </Card>
       )}
-
-      <Card icon="clipboard-check" title="My tasks">
-        <TasksBoard tasks={mine} people={people(db)} me={user.id} isAdmin={false} today={today} />
-      </Card>
-
       <div className="grid gap-4 xl:grid-cols-3">
-        <Card icon="calendar-days" title="Calendar"><Calendar notes={db.notes.filter((n) => n.owner === user.id)} today={today} compact /></Card>
-        <Card icon="bookmark" title="Pinned notes"><PinnedNotes notes={db.notes.filter((n) => n.owner === user.id)} /></Card>
-        <Card icon="calendar-check-2" title="Leave"><LeaveCard leaves={db.leaves.filter((l) => l.employeeId === user.id)} /></Card>
+        <Card title="Calendar"><Calendar notes={events} today={today} owner={user.id} compact /></Card>
+        <Card title="Pinned notes"><PinnedNotes notes={notes} /></Card>
+        <Card title="Leave"><LeaveCard leaves={db.leaves.filter((leave) => leave.employeeId === user.id)} /></Card>
       </div>
     </div>
   );

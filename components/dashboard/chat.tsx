@@ -17,7 +17,9 @@ export function Chat({ me }: { me: string }) {
   const [msgs, setMsgs] = useState<Message[]>([]);
   const [seen, setSeen] = useState("");
   const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
   const list = useRef<HTMLDivElement>(null);
+  const interacted = useRef(false);
   const last = msgs.at(-1)?.at ?? "";
 
   useEffect(() => {
@@ -25,10 +27,11 @@ export function Chat({ me }: { me: string }) {
     const pull = async () => {
       if (document.hidden) return;
       try {
-        const fresh = await getMessages(last);
-        if (!alive || !fresh.length) return;
-        setMsgs((m) => [...m, ...fresh.filter((f) => !m.some((x) => x.id === f.id))].slice(-200));
-        if (!last) setSeen((s) => s || fresh.at(-1)!.at); // history from before this visit isn't "new"
+        const fresh = await getMessages();
+        if (!alive || !fresh) return;
+        setMsgs(fresh);
+        if (open || !interacted.current) setSeen(fresh.at(-1)?.at ?? "");
+        interacted.current = true;
       } catch {}
     };
     pull();
@@ -37,7 +40,7 @@ export function Chat({ me }: { me: string }) {
       alive = false;
       clearInterval(t);
     };
-  }, [open, last]);
+  }, [open]);
 
   useEffect(() => {
     if (open) list.current?.scrollTo({ top: list.current.scrollHeight, behavior: "smooth" });
@@ -48,11 +51,21 @@ export function Chat({ me }: { me: string }) {
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
     const t = text.trim();
-    if (!t) return;
-    setText("");
-    const r = await sendMessage({ text: t });
-    if (r.ok) setMsgs((m) => (m.some((x) => x.id === r.data.id) ? m : [...m, r.data]));
-    else toast(r.error, false);
+    if (!t || sending) return;
+    setSending(true);
+    try {
+      const result = await sendMessage({ text: t });
+      if (!result.ok) {
+        toast(result.error, false);
+        return;
+      }
+      setText("");
+      setMsgs((messages) => messages.some((message) => message.id === result.data.id) ? messages : [...messages, result.data]);
+    } catch {
+      toast("Could not send the message. Please try again.", false);
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -80,8 +93,8 @@ export function Chat({ me }: { me: string }) {
             })}
           </div>
           <form onSubmit={send} className="flex items-center gap-2 border-t border-line p-2.5">
-            <input value={text} onChange={(e) => setText(e.target.value)} maxLength={600} placeholder="Write a message…" aria-label="Message" className="h-10 min-w-0 flex-1 rounded-xl bg-soft px-3 text-[13px] font-semibold outline-none focus:ring-2 focus:ring-brand" />
-            <button aria-label="Send" className="grid size-10 shrink-0 place-items-center rounded-xl bg-tile-yellow text-tile-navy hover:brightness-105"><Icon name="send" className="size-4.5" /></button>
+            <input value={text} onChange={(e) => setText(e.target.value)} maxLength={600} readOnly={sending} placeholder="Write a message…" aria-label="Message" className="h-10 min-w-0 flex-1 rounded-xl bg-soft px-3 text-[13px] font-semibold outline-none focus:ring-2 focus:ring-brand" />
+            <button aria-label="Send" disabled={sending || !text.trim()} className="grid size-10 shrink-0 place-items-center rounded-xl bg-tile-yellow text-tile-navy hover:brightness-105 disabled:opacity-50"><Icon name="send" className="size-4.5" /></button>
           </form>
         </section>
       )}

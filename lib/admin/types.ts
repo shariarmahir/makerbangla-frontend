@@ -2,7 +2,7 @@ import type { Order } from "@/lib/order";
 import type { ToneName } from "@/lib/tones";
 import type { ManagedChallenge } from "@/lib/challenges/catalog";
 
-/** Dashboard areas an employee can be given access to. Everyone has their own tasks, calendar, leave and chat; Team stays with the super admin. */
+/** Employee permissions. Personal tasks, calendar and leave are available to every signed-in employee. */
 export const sections = {
   orders: "Orders & invoices",
   products: "Products",
@@ -10,6 +10,9 @@ export const sections = {
   learning: "Learning Hub",
   clients: "Clients, leads & email",
   finance: "Finance",
+  chat: "Team chat",
+  taskAssignment: "Create and assign tasks",
+  documents: "Send invoices and quotations",
 } as const;
 export type Section = keyof typeof sections;
 
@@ -23,7 +26,8 @@ export type OrderStatus = (typeof orderStatuses)[number];
 /** How each status reads on screen: website orders arrive as "New" and wait for the owner's approval. */
 export const statusLabel: Record<OrderStatus, string> = { pending: "New", confirmed: "Approved", packed: "Packed", shipped: "On the way", delivered: "Delivered", cancelled: "Cancelled" };
 export const couriers = ["Pathao", "Steadfast", "RedX", "Sundarban", "SA Paribahan", "eCourier", "Own rider"] as const;
-export type Payment = { amount: number; method: string; at: string };
+export type Payment = { amount: number; method: string; at: string; by?: string };
+export type OrderJournalEntry = { kind: "assignment" | "tracking" | "document"; at: string; by: string; text: string };
 
 export type DashOrder = Order &
   Sample & {
@@ -39,6 +43,7 @@ export type DashOrder = Order &
     cancelReason?: string;
     /** Internal notes, never shown to the customer. */
     notes?: { at: string; by: string; text: string }[];
+    journal?: OrderJournalEntry[];
   };
 
 export type Quote = Sample & {
@@ -46,7 +51,7 @@ export type Quote = Sample & {
   createdAt: string;
   customer: { name: string; phone: string; email?: string };
   lines: { name: string; qty: number; price: number }[];
-  status: "draft" | "sent" | "accepted";
+  status: "draft" | "approved" | "sent" | "accepted";
   note?: string;
 };
 
@@ -93,7 +98,10 @@ export type Task = Sample & {
 };
 
 export const noteColors = ["yellow", "blue", "navy", "coral", "sky"] as const;
-export type Note = Sample & { id: string; owner: string; date: string; time?: string; title: string; color: (typeof noteColors)[number]; pinned: boolean };
+export const noteKinds = ["note", "reminder", "meeting"] as const;
+export type Note = Sample & { id: string; owner: string; date: string; time?: string; title: string; color: (typeof noteColors)[number]; pinned: boolean; kind?: (typeof noteKinds)[number]; audience?: string; daily?: boolean };
+export type DocumentKind = "invoice" | "quotation" | "receipt" | "challan";
+export type DocumentPaper = "letter" | "a4" | "thermal";
 
 export type Leave = Sample & { id: string; employeeId: string; from: string; to: string; reason: string; status: "pending" | "approved" | "rejected"; createdAt: string };
 

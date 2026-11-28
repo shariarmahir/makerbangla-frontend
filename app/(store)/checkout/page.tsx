@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { getMember } from "@/lib/account/service";
+import { hasBackend, storeProducts } from "@/lib/backend";
 import { CheckoutForm } from "./checkout-form";
 
 export const metadata: Metadata = {
@@ -11,8 +12,9 @@ export const metadata: Metadata = {
 };
 
 async function CheckoutWithContact() {
-  const member = await getMember();
-  return <CheckoutForm contact={member ? { name: member.name, email: member.email } : undefined} />;
+  const [member, catalogue] = await Promise.all([getMember(), hasBackend() ? storeProducts() : undefined]);
+  const prices = catalogue && Object.fromEntries(catalogue.map(({ slug, price }) => [slug, price]));
+  return <CheckoutForm prices={prices} contact={member ? { name: member.name, email: member.email } : undefined} />;
 }
 
 export default function CheckoutPage() {

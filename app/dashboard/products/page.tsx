@@ -2,6 +2,9 @@ import { ProductsManager } from "@/components/dashboard/products-manager";
 import { Kpi, PageHeader } from "@/components/dashboard/ui";
 import { requireUser } from "@/lib/admin/auth";
 import { readDb } from "@/lib/admin/db";
+import { teamData } from "@/lib/admin/action";
+import type { CatalogItem } from "@/lib/admin/types";
+import { hasBackend } from "@/lib/backend";
 import { categories } from "@/lib/data/catalog";
 import { bdt } from "@/lib/utils";
 
@@ -9,8 +12,7 @@ export const metadata = { title: "Products" };
 
 export default async function ProductsPage() {
   const user = await requireUser("products");
-  const db = await readDb();
-  const p = db.products;
+  const p = hasBackend() ? await teamData<CatalogItem[]>("/products") : (await readDb()).products;
   return (
     <>
       <PageHeader title="Products & inventory" />

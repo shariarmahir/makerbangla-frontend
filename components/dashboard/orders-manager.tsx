@@ -3,21 +3,22 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import { X } from "lucide-react";
-import { addOrderNote, addPayment, advanceOrders, approveOrders, assignOrders, cancelOrder, clearCancelled, createQuote, deleteOrders, deleteQuote, setQuoteStatus } from "@/lib/admin/actions/orders";
-import { documentPdf, mailto } from "@/lib/admin/pdf";
+import { addOrderNote, addPayment, advanceOrders, approveOrders, assignOrders, cancelOrder, createQuote, deleteOrders, deleteQuote, setQuoteStatus, updateOrderTracking } from "@/lib/admin/actions/orders";
+import { mailto } from "@/lib/admin/pdf";
 import { couriers, orderStatuses, statusLabel, type DashOrder, type OrderStatus, type Quote } from "@/lib/admin/types";
 import { bdt, cn } from "@/lib/utils";
 import { Icon, type IconName } from "./icon";
-import { Btn, ConfirmButton, download, Field, input, Modal, textarea, toCsv, useAction } from "./kit";
+import { Btn, ConfirmButton, download, Field, input, Modal, textarea, toCsv, toast, useAction } from "./kit";
 import { LinesEditor, type Line, type PickProduct } from "./lines-editor";
-import { addressOf as addr, challanPdf, invoicePdf, paidOf as paid, receiptPdf } from "./order-docs";
+import { addressOf as addr, emailDocument, invoicePdf, OrderDocumentPreview, paidOf as paid, type DocumentRequest } from "./order-docs";
+import { matchesOrder, OrderHistory, orderTimeline, ProductTracking, trackingDate } from "./order-tracking";
 import { TaskForm } from "./tasks-board";
 import { Avatar, Card, Empty, Pill } from "./ui";
 
 /**
  * Order management, first click to doorstep: website orders land in "New" for the owner to approve or reject;
  * approval assigns a team member, who packs, hands the parcel to a courier (with tracking) and confirms delivery.
- * The server refreshes this page every 20 s, so the board is live.
+ * Fulfillment and tracking are based on the order records.
  */
 
 export type Member = { id: string; name: string; photo?: string };
@@ -50,29 +51,38 @@ const age = (iso: string, now: number | null) => {
   return m < 60 ? `${m}m` : m < 1440 ? `${Math.floor(m / 60)}h` : `${Math.floor(m / 1440)}d`;
 };
 
-export function OrdersManager({ orders, quotes, products, team, isAdmin, me }: { orders: DashOrder[]; quotes: Quote[]; products: PickProduct[]; team: Member[]; isAdmin: boolean; me: string }) {
+const canDeleteOrder = (o: DashOrder) => !!o.sample || (o.status === "pending" && !o.payments.length);
+
+export function OrdersManager({ orders, quotes, products, team, isAdmin, canEmail, canAssignTasks, me }: { orders: DashOrder[]; quotes: Quote[]; products: PickProduct[]; team: Member[]; isAdmin: boolean; canEmail: boolean; canAssignTasks: boolean; me: string }) {
   const params = useSearchParams();
   const start = params.get("tab");
-  const [tab, setTab] = useState<"board" | "list" | "history" | "quotes">(start === "history" || start === "quotes" || start === "board" ? start : "list");
+  const [tab, setTab] = useState<"board" | "list" | "history" | "products" | "quotes">(start === "history" || start === "quotes" || start === "board" || start === "products" ? start : "list");
   const [q, setQ] = useState("");
   const [mine, setMine] = useState(false);
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(params.get("order"));
   const [ship, setShip] = useState<string[] | null>(null);
   const [reject, setReject] = useState<DashOrder | null>(null);
   const [quoting, setQuoting] = useState(false);
   const [task, setTask] = useState<DashOrder | null>(null);
+  const [delivery, setDelivery] = useState<DashOrder | null>(null);
+  const [preview, setPreview] = useState<DocumentRequest | null>(null);
   const { pending, exec } = useAction();
 
   const s = q.trim().toLowerCase();
-  const visible = useMemo(() => orders.filter((o) => (!mine || o.assignee === me) && (!s || `${o.id} ${o.customer.name} ${o.customer.phone} ${o.courier?.tracking ?? ""}`.toLowerCase().includes(s))), [orders, mine, me, s]);
+  const visible = useMemo(() => orders.filter((o) => (!mine || o.assignee === me) && matchesOrder(o, s)), [orders, mine, me, s]);
   const detail = orders.find((o) => o.id === open);
   const who = (id?: string) => team.find((m) => m.id === id);
 
   const act: Actions = {
     open: setOpen,
+    preview: setPreview,
     approve: (ids) => exec(() => approveOrders({ ids }), ids.length > 1 ? `${ids.length} orders approved` : "Order approved"),
     reject: setReject,
-    advance: (o) => (nextStep(o)?.ship ? setShip([o.id]) : exec(() => advanceOrders({ ids: [o.id] }), `${o.id} · ${nextStep(o)?.label.toLowerCase()}`)),
+    advance: (o) => {
+      if (nextStep(o)?.ship) return setShip([o.id]);
+      if (o.status !== "confirmed") return setDelivery(o);
+      void exec(() => advanceOrders({ ids: [o.id], expectedStatus: o.status }), "Order packed");
+    },
     pending,
     isAdmin,
     who,
@@ -81,28 +91,28 @@ export function OrdersManager({ orders, quotes, products, team, isAdmin, me }: {
   const exportCsv = () =>
     download(`orders-${new Date().toISOString().slice(0, 10)}.csv`, toCsv([["Order", "Date", "Customer", "Phone", "Delivery", "Items", "Total", "Paid", "Due", "Status", "Handled by", "Courier", "Tracking", "Source"], ...visible.map((o) => [o.id, o.createdAt.slice(0, 10), o.customer.name, o.customer.phone, o.delivery.label, o.lines.map((l) => `${l.qty}x ${l.name}`).join("; "), o.total, paid(o), o.status === "cancelled" ? 0 : o.total - paid(o), statusLabel[o.status], who(o.assignee)?.name ?? "", o.courier?.name ?? "", o.courier?.tracking ?? "", o.source])]));
 
-  const tabs = [["list", `All orders · ${orders.length}`, "clipboard-check"], ["board", "Live board", "layout-grid"], ["history", "History", "history"], ["quotes", `Quotations · ${quotes.length}`, "file-text"]] as const;
+  const tabs = [["list", "Orders"], ["board", "Fulfilment"], ["history", "Order journal"], ["products", "Product tracking"], ["quotes", "Quotations"]] as const;
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <div role="tablist" className="flex flex-wrap rounded-2xl bg-white p-1 ring-1 ring-line">
-          {tabs.map(([t, label, icon]) => (
-            <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={cn("flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-[13px] font-black transition-colors", tab === t ? "bg-tile-navy text-tile-yellow shadow-[0_8px_18px_-10px_rgb(26_73_175/0.9)]" : "text-subtle hover:text-ink")}>
-              <Icon name={icon} className="size-4" /> {label}
+        <div role="group" aria-label="Orders views" className="flex flex-wrap gap-1 rounded-xl border border-line bg-white p-1">
+          {tabs.map(([t, label]) => (
+            <button type="button" key={t} aria-pressed={tab === t} onClick={() => setTab(t)} className={cn("min-h-10 rounded-lg px-3 text-sm font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand", tab === t ? "bg-tile-navy text-white" : "text-subtle hover:bg-soft hover:text-ink")}>
+              {label}
             </button>
           ))}
         </div>
-        {tab !== "quotes" && tab !== "history" && (
+        {(tab === "list" || tab === "board") && (
           <>
             <label className="relative ml-auto w-full sm:w-64">
               <Icon name="search" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-brand" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Order, customer, phone, tracking" aria-label="Search orders" className={cn(input, "bg-white pl-9")} />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Order, customer, SKU or tracking" aria-label="Search orders" className={cn(input, "bg-white pl-9")} />
             </label>
             {!isAdmin && (
               <Btn tone={mine ? "primary" : "ghost"} aria-pressed={mine} onClick={() => setMine((m) => !m)}><Icon name="user-check" className="size-4" /> Mine</Btn>
             )}
-            <Btn onClick={exportCsv}><Icon name="download" className="size-4 text-brand" /> CSV</Btn>
+            {tab === "board" && <Btn onClick={exportCsv}>Export order list</Btn>}
           </>
         )}
         {tab === "quotes" && <Btn tone="primary" className="ml-auto" onClick={() => setQuoting(true)}><Icon name="plus" className="size-4" /> New quotation</Btn>}
@@ -111,15 +121,17 @@ export function OrdersManager({ orders, quotes, products, team, isAdmin, me }: {
       {tab === "board" ? (
         <Board orders={visible} act={act} />
       ) : tab === "list" ? (
-        <OrderList orders={visible} act={act} exec={exec} team={team} onShip={setShip} initial={params.get("status")} />
+        <OrderList key={`${params.get("status")}:${s}:${mine}`} orders={visible} act={act} exec={exec} team={team} onShip={setShip} initial={params.get("status")} />
       ) : tab === "history" ? (
         <OrderHistory orders={orders} onOpen={setOpen} />
+      ) : tab === "products" ? (
+        <ProductTracking orders={orders} products={products} onOpen={setOpen} />
       ) : (
-        <Quotes quotes={quotes} exec={exec} />
+        <Quotes quotes={quotes} exec={exec} isAdmin={isAdmin} canEmail={canEmail} pending={pending} onPreview={setPreview} />
       )}
 
-      <Modal open={!!detail} onOpenChange={(o) => !o && setOpen(null)} title={detail ? `Order ${detail.id}` : ""} wide>
-        {detail && <OrderDetail o={detail} others={orders.filter((x) => x.customer.phone === detail.customer.phone && x.id !== detail.id)} act={act} exec={exec} team={team} onShip={() => setShip([detail.id])} onReject={() => setReject(detail)} onTask={() => setTask(detail)} onDeleted={() => setOpen(null)} />}
+      <Modal open={!!detail && !ship && !reject && !task && !delivery && !preview} onOpenChange={(o) => !o && setOpen(null)} title={detail ? `Order ${detail.id}` : ""} wide>
+        {detail && <OrderDetail key={detail.id} o={detail} others={orders.filter((x) => x.customer.phone === detail.customer.phone && x.id !== detail.id)} act={act} exec={exec} team={team} products={products} onReject={() => setReject(detail)} onTask={canAssignTasks ? () => setTask(detail) : undefined} onDeleted={() => setOpen(null)} />}
       </Modal>
       <Modal open={!!ship} onOpenChange={(o) => !o && setShip(null)} title={ship && ship.length > 1 ? `Ship ${ship.length} orders` : "Hand over to courier"}>
         {ship && <ShipForm ids={ship} exec={exec} pending={pending} onDone={() => setShip(null)} />}
@@ -127,9 +139,13 @@ export function OrdersManager({ orders, quotes, products, team, isAdmin, me }: {
       <Modal open={!!reject} onOpenChange={(o) => !o && setReject(null)} title={reject ? `${reject.status === "pending" ? "Reject" : "Cancel"} ${reject.id}` : ""}>
         {reject && <RejectForm o={reject} exec={exec} pending={pending} onDone={() => setReject(null)} />}
       </Modal>
-      <Modal open={!!task} onOpenChange={(o) => !o && setTask(null)} title={task ? `Task for ${task.id}` : ""}>
-        {task && <TaskForm task={{ title: `${task.id}: `, priority: "important", assignee: task.assignee ?? me, orderId: task.id }} people={team} isAdmin={isAdmin} me={me} onDone={() => setTask(null)} />}
+      <Modal open={!!task && canAssignTasks} onOpenChange={(o) => !o && setTask(null)} title={task ? `Task for ${task.id}` : ""}>
+        {task && canAssignTasks && <TaskForm task={{ title: `${task.id}: `, priority: "important", assignee: task.assignee && (isAdmin || task.assignee !== "admin") ? task.assignee : me, orderId: task.id }} people={team.filter((person) => isAdmin || person.id !== "admin")} isAdmin={isAdmin} me={me} onDone={() => setTask(null)} />}
       </Modal>
+      <Modal open={!!delivery} onOpenChange={(o) => !o && setDelivery(null)} title={delivery?.delivery.id === "pickup" ? "Confirm pickup" : "Confirm delivery"}>
+        {delivery && <DeliveryForm order={delivery} exec={exec} pending={pending} onDone={() => setDelivery(null)} />}
+      </Modal>
+      <OrderDocumentPreview document={preview} onClose={() => setPreview(null)} />
       <Modal open={quoting} onOpenChange={setQuoting} title="New quotation" wide>
         <NewQuote products={products} exec={exec} pending={pending} onDone={() => setQuoting(false)} />
       </Modal>
@@ -139,6 +155,7 @@ export function OrdersManager({ orders, quotes, products, team, isAdmin, me }: {
 
 type Actions = {
   open: (id: string) => void;
+  preview: (document: DocumentRequest) => void;
   approve: (ids: string[]) => void;
   reject: (o: DashOrder) => void;
   advance: (o: DashOrder) => void;
@@ -253,7 +270,7 @@ function OrderList({ orders, act, exec, team, onShip, initial }: { orders: DashO
     })
     .sort((a, b) => (sort === "high" ? b.total - a.total : sort === "old" ? a.createdAt.localeCompare(b.createdAt) : b.createdAt.localeCompare(a.createdAt)));
   const filters: [string, (v: string) => void, string, [string, string][]][] = [
-    [period, setPeriod, "Period", [["all", "Any time"], ["1", "Today"], ["7", "7 days"], ["30", "30 days"]]],
+    [period, setPeriod, "Period", [["all", "Any time"], ["1", "Past 24 hours"], ["7", "7 days"], ["30", "30 days"]]],
     [pay, setPay, "Payment", [["all", "Any payment"], ["unpaid", "Unpaid"], ["partial", "Part paid"], ["paid", "Paid"]]],
     [handler, setHandler, "Handled by", [["all", "Anyone"], ["none", "Unassigned"], ...team.map((m): [string, string] => [m.id, m.name])]],
     [sort, setSort, "Sort", [["new", "Newest first"], ["old", "Oldest first"], ["high", "Highest total"]]],
@@ -263,20 +280,24 @@ function OrderList({ orders, act, exec, team, onShip, initial }: { orders: DashO
   const pg = Math.min(page, pages - 1);
   const rows = shown.slice(pg * PER_PAGE, pg * PER_PAGE + PER_PAGE);
   const allPicked = rows.length > 0 && rows.every((o) => picked.includes(o.id));
-  const sel = orders.filter((o) => picked.includes(o.id));
-  const movable = sel.filter((o) => nextStep(o));
-  const toShip = movable.filter((o) => nextStep(o)?.ship);
+  const sel = shown.filter((o) => picked.includes(o.id));
+  const toPack = sel.filter((o) => o.status === "confirmed");
+  const toShip = sel.filter((o) => nextStep(o)?.ship);
+  const assignable = sel.filter((o) => o.status !== "cancelled" && o.status !== "delivered");
   const done = () => setPicked([]);
 
   return (
     <Card>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {(["all", ...orderStatuses] as const).map((s) => (
-          <button key={s} onClick={() => (setStatus(s), setPage(0))} className={cn("h-8 rounded-full px-3 text-[12px] font-black transition-colors", status === s ? "bg-tile-navy text-tile-yellow" : "bg-soft text-subtle hover:text-ink")}>
+          <button key={s} aria-pressed={status === s} onClick={() => { setStatus(s); setPage(0); done(); }} className={cn("min-h-9 rounded-lg px-3 text-xs font-bold", status === s ? "bg-tile-navy text-white" : "bg-soft text-subtle hover:text-ink")}>
             {s === "all" ? "All" : statusLabel[s]} <span className="tabular-nums opacity-70">{s === "all" ? orders.length : counts[s]}</span>
           </button>
         ))}
-        {act.isAdmin && counts.cancelled > 0 && <ConfirmButton label={`Clear ${counts.cancelled} cancelled`} confirm="Clear cancelled" onConfirm={() => exec(() => clearCancelled(), "Cancelled orders cleared")} className="ml-auto" />}
+        <Btn size="sm" className="ml-auto" disabled={!shown.length} onClick={() => download("orders.csv", toCsv([
+          ["Order", "Date", "Customer", "Items", "Total", "Paid", "Status", "Tracking"],
+          ...shown.map((order) => [order.id, order.createdAt, order.customer.name, order.lines.map((line) => `${line.qty} × ${line.name}${line.sku ? ` (${line.sku})` : ""}`).join(", "), order.total, paid(order), statusLabel[order.status], order.courier?.tracking]),
+        ]))}>Export results</Btn>
       </div>
       <div className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl bg-soft p-2">
         {filters.map(([v, set, label, opts]) => (
@@ -291,19 +312,19 @@ function OrderList({ orders, act, exec, team, onShip, initial }: { orders: DashO
       </div>
 
 
-      {picked.length > 0 && (
+      {sel.length > 0 && (
         <div className="dash-rise mb-3 flex flex-wrap items-center gap-2 rounded-2xl bg-tile-navy px-3 py-2 text-[12.5px] font-bold text-white">
-          <span className="px-1">{picked.length} selected</span>
+          <span className="px-1">{sel.length} selected</span>
           {act.isAdmin && sel.some((o) => o.status === "pending") && <Btn size="sm" tone="accent" disabled={act.pending} onClick={() => exec(() => approveOrders({ ids: sel.filter((o) => o.status === "pending").map((o) => o.id) }), "Approved").then((r) => r.ok && done())}><Icon name="check-check" className="size-3.5" /> Approve</Btn>}
-          {movable.length > toShip.length && <Btn size="sm" tone="soft" disabled={act.pending} onClick={() => exec(() => advanceOrders({ ids: movable.filter((o) => !nextStep(o)?.ship).map((o) => o.id) }), "Moved one step on").then((r) => r.ok && done())}><Icon name="box" className="size-3.5" /> Next step · {movable.length - toShip.length}</Btn>}
+          {toPack.length > 0 && <Btn size="sm" tone="soft" disabled={act.pending} onClick={() => exec(() => advanceOrders({ ids: toPack.map((o) => o.id), expectedStatus: "confirmed" }), "Orders packed").then((r) => r.ok && done())}>Pack · {toPack.length}</Btn>}
           {toShip.length > 0 && <Btn size="sm" tone="soft" onClick={() => (onShip(toShip.map((o) => o.id)), done())}><Icon name="truck" className="size-3.5" /> Ship · {toShip.length}</Btn>}
-          {act.isAdmin && (
-            <select aria-label="Assign selected to" defaultValue="" onChange={(e) => e.target.value && exec(() => assignOrders({ ids: picked, assignee: e.target.value }), "Assigned").then((r) => r.ok && done())} className="h-8 rounded-xl bg-white/10 px-2 text-[12px] font-bold text-white ring-1 ring-white/20 outline-none [&>option]:text-ink">
+          {act.isAdmin && assignable.length > 0 && (
+            <select aria-label="Assign selected open orders to" defaultValue="" onChange={(e) => e.target.value && exec(() => assignOrders({ ids: assignable.map((o) => o.id), assignee: e.target.value }), "Assigned").then((r) => r.ok && done())} className="h-8 rounded-xl bg-white/10 px-2 text-[12px] font-bold text-white ring-1 ring-white/20 outline-none [&>option]:text-ink">
               <option value="">Assign to…</option>
               {team.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
             </select>
           )}
-          {act.isAdmin && <ConfirmButton label="Delete" confirm={`Delete ${picked.length}`} onConfirm={() => exec(() => deleteOrders({ ids: picked }), "Orders deleted").then((r) => r.ok && done())} className="ml-auto" />}
+          {act.isAdmin && sel.every(canDeleteOrder) && <ConfirmButton label="Delete" confirm={`Delete ${sel.length}`} onConfirm={() => exec(() => deleteOrders({ ids: sel.map((o) => o.id) }), "Orders deleted").then((r) => r.ok && done())} className="ml-auto" />}
           <Btn size="sm" tone="ghost" className={cn(!act.isAdmin && "ml-auto")} onClick={done}>Clear</Btn>
         </div>
       )}
@@ -344,7 +365,8 @@ function OrderList({ orders, act, exec, team, onShip, initial }: { orders: DashO
                         ) : step && o.status !== "pending" ? (
                           <Btn size="sm" tone={step.label === "Pack" ? "accent" : "primary"} disabled={act.pending} onClick={() => act.advance(o)}><Icon name={step.icon} className="size-3.5" /> {step.label}</Btn>
                         ) : null}
-                        <Btn size="sm" tone="soft" onClick={() => act.open(o.id)}>Open</Btn>
+                        <Btn size="sm" tone="soft" onClick={() => act.open(o.id)} aria-label={`View order ${o.id}`}>View</Btn>
+                        {o.status !== "pending" && <Btn size="sm" onClick={() => invoicePdf(o)} aria-label={`Download invoice for ${o.id}`}>PDF</Btn>}
                       </span>
                     </td>
                   </tr>
@@ -372,18 +394,38 @@ function ShipForm({ ids, exec, pending, onDone }: { ids: string[]; exec: Exec; p
       onSubmit={async (e) => {
         e.preventDefault();
         const f = new FormData(e.currentTarget);
-        const r = await exec(() => advanceOrders({ ids, courier: String(f.get("courier")), tracking: String(f.get("tracking") ?? "").trim() || undefined }), ids.length > 1 ? `${ids.length} orders on the way` : "Parcel on the way");
+        const r = await exec(() => advanceOrders({ ids, expectedStatus: "packed", courier: String(f.get("courier")), tracking: String(f.get("tracking") ?? "").trim() || undefined }), ids.length > 1 ? `${ids.length} orders on the way` : "Parcel on the way");
         if (r.ok) onDone();
       }}
     >
       <Field label="Courier">
         <select name="courier" className={input} defaultValue="Pathao">{couriers.map((c) => <option key={c}>{c}</option>)}</select>
       </Field>
-      {ids.length === 1 && <Field label="Tracking / consignment number" hint="Shown to the customer on the Track order page."><input name="tracking" maxLength={40} className={input} placeholder="e.g. PTH-48210593" /></Field>}
+      {ids.length === 1
+        ? <Field label="Consignment number" hint="Shown on the customer’s tracking page."><input name="tracking" maxLength={40} className={input} placeholder="e.g. PTH-48210593" /></Field>
+        : <p className="text-sm text-subtle">After dispatch, open each order to enter its individual consignment number.</p>}
       <div className="flex justify-end gap-2">
         <Btn onClick={onDone}>Cancel</Btn>
         <Btn type="submit" tone="primary" disabled={pending}><Icon name="truck" className="size-4" /> Mark on the way</Btn>
       </div>
+    </form>
+  );
+}
+
+function DeliveryForm({ order, exec, pending, onDone }: { order: DashOrder; exec: Exec; pending: boolean; onDone: () => void }) {
+  const due = Math.max(0, order.total - paid(order));
+  return (
+    <form className="space-y-4" onSubmit={async (event) => {
+      event.preventDefault();
+      const confirmPayment = new FormData(event.currentTarget).get("paid") === "on";
+      if ((await exec(() => advanceOrders({ ids: [order.id], expectedStatus: order.status, confirmPayment }), "Delivery recorded")).ok) onDone();
+    }}>
+      <p className="text-sm text-ink">{order.id} · {order.customer.name}</p>
+      {due > 0 && <label className="flex items-start gap-2 rounded-xl border border-line bg-soft p-3 text-sm text-ink">
+        <input type="checkbox" name="paid" className="mt-1 size-4 shrink-0 accent-[var(--color-tile-navy)]" />
+        <span><strong>Confirm ${bdt(due)} cash received</strong><span className="mt-1 block text-xs text-subtle">Leave unchecked to keep the balance outstanding.</span></span>
+      </label>}
+      <div className="flex justify-end gap-2"><Btn onClick={onDone}>Back</Btn><Btn type="submit" tone="primary" disabled={pending}>Confirm handover</Btn></div>
     </form>
   );
 }
@@ -415,26 +457,26 @@ function RejectForm({ o, exec, pending, onDone }: { o: DashOrder; exec: Exec; pe
   );
 }
 
-function OrderDetail({ o, others, act, exec, team, onShip, onReject, onTask, onDeleted }: { o: DashOrder; others: DashOrder[]; act: Actions; exec: Exec; team: Member[]; onShip: () => void; onReject: () => void; onTask: () => void; onDeleted: () => void }) {
-  const p = paid(o), due = o.status === "cancelled" ? 0 : o.total - p;
+function OrderDetail({ o, others, act, exec, team, products, onReject, onTask, onDeleted }: { o: DashOrder; others: DashOrder[]; act: Actions; exec: Exec; team: Member[]; products: PickProduct[]; onReject: () => void; onTask?: () => void; onDeleted: () => void }) {
+  const p = paid(o), due = o.status === "cancelled" ? 0 : Math.max(0, o.total - p);
   const step = nextStep(o);
   const at = (s: OrderStatus) => o.history.findLast((h) => h.status === s);
-  const reachedIdx = flow.indexOf(o.status as (typeof flow)[number]);
+  const stages = o.delivery.id === "pickup" ? flow.filter((status) => status !== "shipped") : flow;
+  const reachedIdx = stages.findIndex((status) => status === o.status);
+  const events = orderTimeline(o);
+  const canTrack = o.delivery.id !== "pickup" && (o.status === "shipped" || o.status === "delivered");
   const wa = `https://wa.me/88${o.customer.phone.replace(/\D/g, "").replace(/^88/, "")}`;
   return (
     <div className="space-y-5">
-      {/* Live tracking */}
-      <ol className="relative grid grid-cols-5 gap-1 before:absolute before:top-[18px] before:right-[10%] before:left-[10%] before:h-0.5 before:bg-line">
-        {flow.map((s, i) => {
+      <ol aria-label="Fulfilment progress" className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+        {stages.map((s, i) => {
           const h = at(s);
-          const on = o.status !== "cancelled" && (i <= reachedIdx || !!h);
+          const on = i <= reachedIdx || !!h;
+          const label = o.delivery.id === "pickup" && s === "packed" ? "Ready for pickup" : o.delivery.id === "pickup" && s === "delivered" ? "Collected" : statusLabel[s];
           return (
-            <li key={s} className="relative text-center">
-              <span className={cn("relative mx-auto grid size-9 place-items-center rounded-full ring-4 ring-white transition-colors", on ? "bg-tile-navy text-tile-yellow" : "bg-soft text-subtle", o.status === s && "shadow-[0_0_0_6px_rgb(0_158_255/0.18)]")}>
-                <Icon name={lane[s].icon} className="size-4" />
-              </span>
-              <span className="mt-1.5 block text-[11.5px] font-black text-ink">{statusLabel[s]}</span>
-              {h && <span className="block text-[10.5px] font-semibold text-subtle">{date(h.at, true)}</span>}
+            <li key={s} aria-current={o.status === s ? "step" : undefined} className={cn("min-w-0 rounded-xl border px-3 py-2.5 sm:flex-1", o.status === s ? "border-tile-navy bg-tile-navy text-white" : on ? "border-line bg-soft text-ink" : "border-line text-subtle")}>
+              <span className="block text-xs font-bold">{label}</span>
+              {h && <span className="mt-1 block text-[11px]">{date(h.at, true)}</span>}
             </li>
           );
         })}
@@ -446,8 +488,8 @@ function OrderDetail({ o, others, act, exec, team, onShip, onReject, onTask, onD
         <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-tile-navy p-3 text-white">
           <span className="px-1 text-[12.5px] font-bold text-white/80">{o.status === "pending" ? (act.isAdmin ? "New order — approve to start packing." : "Waiting for the owner's approval.") : `Next: ${step?.label}`}</span>
           <span className="ml-auto flex gap-2">
-            {(act.isAdmin || o.status !== "pending") && <Btn size="sm" tone="danger" className="bg-white/10 text-white hover:bg-tile-coral" disabled={!act.isAdmin} title={act.isAdmin ? undefined : "Only the owner can cancel"} onClick={onReject}><Icon name="ban" className="size-3.5" /> {o.status === "pending" ? "Reject" : "Cancel"}</Btn>}
-            {o.status === "pending" ? act.isAdmin && <Btn size="sm" tone="accent" disabled={act.pending} onClick={() => act.approve([o.id])}><Icon name="check" className="size-3.5" /> Approve</Btn> : step && <Btn size="sm" tone="accent" disabled={act.pending} onClick={() => (step.ship ? onShip() : act.advance(o))}><Icon name={step.icon} className="size-3.5" /> {step.label}</Btn>}
+            {act.isAdmin && <Btn size="sm" tone="danger" className="bg-white/10 text-white hover:bg-tile-coral" onClick={onReject}>{o.status === "pending" ? "Reject" : "Cancel"}</Btn>}
+            {o.status === "pending" ? act.isAdmin && <Btn size="sm" tone="accent" disabled={act.pending} onClick={() => act.approve([o.id])}>Approve</Btn> : step && <Btn size="sm" tone="accent" disabled={act.pending} onClick={() => act.advance(o)}>{step.label}</Btn>}
           </span>
         </div>
       )}
@@ -466,7 +508,7 @@ function OrderDetail({ o, others, act, exec, team, onShip, onReject, onTask, onD
         </div>
         <div className="space-y-2 rounded-2xl bg-soft p-4 text-[12.5px]">
           <p className="text-[11px] font-black tracking-wide text-subtle uppercase">Handling</p>
-          {act.isAdmin ? (
+          {act.isAdmin && o.status !== "cancelled" && o.status !== "delivered" ? (
             <select aria-label="Handled by" value={o.assignee ?? ""} onChange={(e) => e.target.value && exec(() => assignOrders({ ids: [o.id], assignee: e.target.value }), "Assigned")} className={cn(input, "bg-white")}>
               <option value="">Unassigned</option>
               {team.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
@@ -475,18 +517,41 @@ function OrderDetail({ o, others, act, exec, team, onShip, onReject, onTask, onD
             <p className="font-bold text-ink">{act.who(o.assignee)?.name ?? "Unassigned"}</p>
           )}
           <p className="text-subtle">Source: <b className="text-ink capitalize">{o.source}</b> · Payment: <b className="text-ink">{o.payment}</b></p>
-          {o.courier && <p className="flex items-center gap-1.5 font-bold text-tile-navy"><Icon name="map-pin" className="size-3.5 text-brand" /> {o.courier.name}{o.courier.tracking && ` · ${o.courier.tracking}`}</p>}
+          {o.courier && <div className="flex flex-wrap items-center gap-2 font-bold text-tile-navy">
+            <span className="break-all">{o.courier.name}{o.courier.tracking && ` · ${o.courier.tracking}`}</span>
+            {o.courier.tracking && <Btn size="sm" tone="soft" onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(o.courier?.tracking ?? "");
+                toast("Consignment number copied");
+              } catch {
+                toast("Copy the number from the tracking field.", false);
+              }
+            }}>Copy number</Btn>}
+          </div>}
+          {canTrack && <details className="rounded-xl border border-line bg-white p-2.5">
+            <summary className="cursor-pointer font-bold text-tile-navy">Edit courier tracking</summary>
+            <form key={`${o.courier?.name}:${o.courier?.tracking}`} className="mt-3 space-y-2" onSubmit={(event) => {
+              event.preventDefault();
+              const data = new FormData(event.currentTarget);
+              void exec(() => updateOrderTracking({ id: o.id, courier: String(data.get("courier")), tracking: String(data.get("tracking")).trim() }), "Tracking updated");
+            }}>
+              <Field label="Courier"><select name="courier" className={input} defaultValue={o.courier?.name ?? couriers[0]}>{couriers.map((courier) => <option key={courier}>{courier}</option>)}</select></Field>
+              <Field label="Consignment number"><input name="tracking" className={input} maxLength={40} defaultValue={o.courier?.tracking} /></Field>
+              <Btn type="submit" size="sm" tone="primary" disabled={act.pending}>Save tracking</Btn>
+            </form>
+          </details>}
         </div>
       </div>
 
       <ul className="divide-y divide-line rounded-2xl ring-1 ring-line">
-        {o.lines.map((l) => (
-          <li key={l.slug + l.name} className="flex items-center gap-3 px-4 py-2.5 text-[12.5px]">
-            <span className="min-w-0 flex-1 truncate font-bold text-ink">{l.name} <span className="font-semibold text-subtle">· {l.sku}</span></span>
+        {o.lines.map((l, index) => {
+          const product = products.find((item) => item.slug === l.slug);
+          return <li key={`${l.slug}:${index}`} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-[12.5px]">
+            <span className="min-w-[7rem] flex-1 break-words font-bold text-ink">{l.name}<span className="block text-xs font-normal text-subtle">{[l.sku, product && `${product.stock} in catalogue`].filter(Boolean).join(" · ")}</span></span>
             <span className="text-subtle tabular-nums">{l.qty} × {bdt(l.price)}</span>
             <span className="w-24 text-right font-black tabular-nums">{bdt(l.qty * l.price)}</span>
-          </li>
-        ))}
+          </li>;
+        })}
         {!!o.discount && <li className="flex justify-between px-4 py-2.5 text-[12.5px] text-subtle"><span>Discount</span><span className="tabular-nums">− {bdt(o.discount)}</span></li>}
         <li className="flex justify-between px-4 py-2.5 text-[12.5px] text-subtle"><span>Delivery</span><span className="tabular-nums">{bdt(o.delivery.fee)}</span></li>
         <li className="flex justify-between px-4 py-3 text-[14px] font-black text-ink"><span>Total</span><span className="tabular-nums">{bdt(o.total)}</span></li>
@@ -500,12 +565,12 @@ function OrderDetail({ o, others, act, exec, team, onShip, onReject, onTask, onD
               <li key={i} className="flex items-center gap-3 rounded-xl bg-white px-3 py-2 text-[12px]">
                 <Icon name="receipt-text" className="size-4 text-brand" />
                 <span className="flex-1 font-bold text-ink">{bdt(x.amount)} <span className="font-semibold text-subtle">· {x.method} · {date(x.at, true)}</span></span>
-                <button onClick={() => receiptPdf(o, i)} className="font-black text-brand hover:underline">Receipt</button>
+                <Btn size="sm" tone="soft" onClick={() => act.preview({ kind: "receipt", order: o, payment: i })}>View receipt</Btn>
               </li>
             ))}
           </ul>
         )}
-        {due > 0 && (
+        {due > 0 && o.status !== "pending" && (
           <form
             className="mt-3 flex flex-wrap gap-2"
             onSubmit={(e) => {
@@ -524,16 +589,16 @@ function OrderDetail({ o, others, act, exec, team, onShip, onReject, onTask, onD
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <Btn onClick={() => invoicePdf(o)}><Icon name="file-text" className="size-4 text-brand" /> Invoice</Btn>
-        {o.payments.length > 0 && <Btn onClick={() => receiptPdf(o)}><Icon name="receipt-text" className="size-4 text-brand" /> Receipt</Btn>}
-        {o.status !== "cancelled" && o.delivery.id !== "pickup" && <Btn onClick={() => challanPdf(o)}><Icon name="truck" className="size-4 text-brand" /> Delivery challan</Btn>}
+        {o.status !== "pending" && <Btn onClick={() => act.preview({ kind: "invoice", order: o })}>View invoice</Btn>}
+        {o.payments.length > 0 && <Btn onClick={() => act.preview({ kind: "receipt", order: o })}>View payment receipt</Btn>}
+        {o.status !== "pending" && o.status !== "cancelled" && o.delivery.id !== "pickup" && <Btn onClick={() => act.preview({ kind: "challan", order: o })}>View delivery challan</Btn>}
         {o.customer.email && (
           <a href={mailto(o.customer.email, `Your Makerbangla order ${o.id}`, `Hi ${o.customer.name},\n\nThank you for your order ${o.id}.\nTotal: ${bdt(o.total)} · Paid: ${bdt(p)} · Due: ${bdt(due)}\nStatus: ${statusLabel[o.status]}${o.courier ? `\nCourier: ${o.courier.name}${o.courier.tracking ? ` (${o.courier.tracking})` : ""}` : ""}\n\nTrack it any time at makerbangla.com/track\n\n— Makerbangla`)} className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-white px-4 text-[13px] font-bold text-tile-navy ring-1 ring-line hover:bg-soft">
             <Icon name="mail-check" className="size-4 text-brand" /> Email customer
           </a>
         )}
-        <Btn onClick={onTask}><Icon name="clipboard-check" className="size-4 text-brand" /> Create task</Btn>
-        {act.isAdmin && <ConfirmButton label="Delete" onConfirm={() => exec(() => deleteOrders({ ids: [o.id] }), "Order deleted").then((r) => r.ok && onDeleted())} className="ml-auto h-10" />}
+        {onTask && <Btn onClick={onTask}>Assign task</Btn>}
+        {act.isAdmin && canDeleteOrder(o) && <ConfirmButton label="Delete" onConfirm={() => exec(() => deleteOrders({ ids: [o.id] }), "Order deleted").then((r) => r.ok && onDeleted())} className="ml-auto h-10" />}
       </div>
 
       {/* Internal notes + timeline */}
@@ -558,10 +623,14 @@ function OrderDetail({ o, others, act, exec, team, onShip, onReject, onTask, onD
           </form>
         </div>
         <div className="rounded-2xl p-4 ring-1 ring-line">
-          <p className="mb-2 text-[11px] font-black tracking-wide text-subtle uppercase">Timeline</p>
-          <ul className="max-h-52 space-y-1.5 overflow-y-auto text-[12.5px]">
-            {o.history.map((h, i) => (
-              <li key={i} className="flex justify-between gap-2"><span className="min-w-0 font-bold text-ink">{statusLabel[h.status]} <span className="font-semibold text-subtle">· {h.by}{h.note && ` · ${h.note}`}</span></span><span className="shrink-0 text-subtle">{date(h.at, true)}</span></li>
+          <p className="mb-2 text-[11px] font-black tracking-wide text-subtle uppercase">Order journal</p>
+          <ul className="max-h-64 divide-y divide-line overflow-y-auto text-[12.5px]">
+            {events.map((event, index) => (
+              <li key={`${event.kind}:${event.at}:${index}`} className="py-2">
+                <strong className="text-ink">{event.title}</strong>
+                {event.detail && <p className="break-words text-subtle">{event.detail}</p>}
+                <p className="mt-1 text-xs text-subtle">{[event.by, trackingDate(event.at)].filter(Boolean).join(" · ")}</p>
+              </li>
             ))}
           </ul>
         </div>
@@ -591,74 +660,6 @@ function OrderDetail({ o, others, act, exec, team, onShip, onReject, onTask, onD
 }
 
 /** Every step of every order (and every payment), newest first. */
-function OrderHistory({ orders, onOpen }: { orders: DashOrder[]; onOpen: (id: string) => void }) {
-  const [q, setQ] = useState("");
-  const [kind, setKind] = useState<"all" | "status" | "payment">("all");
-  const [page, setPage] = useState(0);
-  const events = useMemo(
-    () =>
-      orders
-        .flatMap((o) => [
-          ...o.history.map((h) => ({ at: h.at, o, kind: "status" as const, status: h.status, text: statusLabel[h.status], by: h.by, amount: 0 })),
-          ...o.payments.map((p) => ({ at: p.at, o, kind: "payment" as const, status: undefined, text: p.method, by: "", amount: p.amount })),
-        ])
-        .sort((a, b) => b.at.localeCompare(a.at)),
-    [orders],
-  );
-  const s = q.trim().toLowerCase();
-  const shown = events.filter((e) => (kind === "all" || e.kind === kind) && (!s || `${e.o.id} ${e.o.customer.name} ${e.o.customer.phone}`.toLowerCase().includes(s)));
-  const pages = Math.max(1, Math.ceil(shown.length / 30));
-  const pg = Math.min(page, pages - 1);
-  return (
-    <Card
-      icon="history"
-      title="Order history"
-      action={
-        <Btn size="sm" onClick={() => download("order-history.csv", toCsv([["When", "Order", "Customer", "Phone", "Event", "Amount", "By"], ...shown.map((e) => [e.at, e.o.id, e.o.customer.name, e.o.customer.phone, e.kind === "payment" ? `Payment (${e.text})` : e.text, e.amount || "", e.by])]))}>
-          <Icon name="download" className="size-3.5 text-brand" /> CSV
-        </Btn>
-      }
-    >
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        {([["all", "Everything"], ["status", "Status changes"], ["payment", "Payments"]] as const).map(([k, l]) => (
-          <button key={k} onClick={() => (setKind(k), setPage(0))} className={cn("h-8 rounded-full px-3 text-[12px] font-black", kind === k ? "bg-tile-navy text-tile-yellow" : "bg-soft text-subtle hover:text-ink")}>{l}</button>
-        ))}
-        <label className="relative ml-auto w-full sm:w-72">
-          <Icon name="search" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-brand" />
-          <input value={q} onChange={(e) => (setQ(e.target.value), setPage(0))} placeholder="Order, customer or phone" aria-label="Search history" className={cn(input, "pl-9")} />
-        </label>
-      </div>
-      {shown.length === 0 ? (
-        <Empty>Nothing matches.</Empty>
-      ) : (
-        <ol className="relative space-y-1 before:absolute before:top-2 before:bottom-2 before:left-[15px] before:w-px before:bg-line">
-          {shown.slice(pg * 30, pg * 30 + 30).map((e, i) => (
-            <li key={i}>
-              <button onClick={() => onOpen(e.o.id)} className="relative flex w-full items-center gap-3 rounded-xl py-2 pr-2 pl-0 text-left hover:bg-soft">
-                <span className={cn("relative z-10 grid size-8 shrink-0 place-items-center rounded-full ring-4 ring-white", e.kind === "payment" ? "bg-tile-yellow text-tile-navy" : e.status === "cancelled" ? "bg-tile-coral text-white" : "bg-tile-navy text-tile-yellow")}>
-                  <Icon name={e.kind === "payment" ? "circle-dollar-sign" : e.status === "cancelled" ? "ban" : lane[e.status as (typeof flow)[number]].icon} className="size-4" />
-                </span>
-                <span className="min-w-0 flex-1 text-[12.5px]">
-                  <b className="text-ink">{e.kind === "payment" ? `${bdt(e.amount)} received` : e.text}</b>
-                  <span className="text-subtle"> · {e.o.id} · {e.o.customer.name}{e.kind === "payment" ? ` · ${e.text}` : e.by ? ` · by ${e.by}` : ""}</span>
-                </span>
-                <span className="shrink-0 text-[11.5px] font-semibold text-subtle">{date(e.at, true)}</span>
-              </button>
-            </li>
-          ))}
-        </ol>
-      )}
-      {pages > 1 && (
-        <nav aria-label="Pages" className="mt-4 flex items-center gap-1.5 text-[12.5px] font-bold text-subtle">
-          <Btn size="sm" tone="soft" disabled={pg === 0} onClick={() => setPage(pg - 1)}>Newer</Btn>
-          <span className="px-2 tabular-nums">Page {pg + 1} of {pages} · {shown.length} events</span>
-          <Btn size="sm" tone="soft" disabled={pg >= pages - 1} onClick={() => setPage(pg + 1)}>Older</Btn>
-        </nav>
-      )}
-    </Card>
-  );
-}
-
 function NewQuote({ products, exec, pending, onDone }: { products: PickProduct[]; exec: Exec; pending: boolean; onDone: () => void }) {
   const [lines, setLines] = useState<Line[]>([]);
   return (
@@ -684,7 +685,7 @@ function NewQuote({ products, exec, pending, onDone }: { products: PickProduct[]
   );
 }
 
-function Quotes({ quotes, exec }: { quotes: Quote[]; exec: Exec }) {
+function Quotes({ quotes, exec, isAdmin, canEmail, pending, onPreview }: { quotes: Quote[]; exec: Exec; isAdmin: boolean; canEmail: boolean; pending: boolean; onPreview: (document: DocumentRequest) => void }) {
   if (!quotes.length) return <Card><Empty>No quotations yet. Create one for labs, clubs and bulk buyers.</Empty></Card>;
   return (
     <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -705,11 +706,12 @@ function Quotes({ quotes, exec }: { quotes: Quote[]; exec: Exec }) {
             </ul>
             <p className="border-t border-line pt-2 text-right text-[15px] font-black text-ink tabular-nums">{bdt(total)}</p>
             <div className="mt-3 flex flex-wrap gap-1.5">
-              <Btn size="sm" onClick={() => documentPdf({ kind: "Quotation", ref: q.id, date: q.createdAt, customer: q.customer, lines: q.lines, note: q.note })}><Icon name="file-text" className="size-3.5 text-brand" /> PDF</Btn>
-              {q.customer.email && <a href={mailto(q.customer.email, `Quotation ${q.id} from Makerbangla`, `Dear ${q.customer.name},\n\nPlease find our quotation ${q.id} attached. Total: ${bdt(total)}.\n\n— Makerbangla`)} className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-white px-2.5 text-[12px] font-bold text-tile-navy ring-1 ring-line hover:bg-soft"><Icon name="mail-check" className="size-3.5 text-brand" /> Email</a>}
-              {q.status !== "sent" && q.status !== "accepted" && <Btn size="sm" tone="soft" onClick={() => exec(() => setQuoteStatus({ id: q.id, status: "sent" }), "Marked as sent")}>Mark sent</Btn>}
-              {q.status !== "accepted" && <Btn size="sm" tone="accent" onClick={() => exec(() => setQuoteStatus({ id: q.id, status: "accepted" }), "Marked as accepted")}>Accepted</Btn>}
-              <ConfirmButton size="icon" label="Delete quotation" onConfirm={() => exec(() => deleteQuote({ id: q.id }), "Quotation deleted")} className="ml-auto" />
+              <Btn size="sm" onClick={() => onPreview({ kind: "quotation", quote: q })}>View quotation</Btn>
+              {canEmail && q.customer.email && !q.sample && q.status !== "draft" && <Btn size="sm" disabled={pending} onClick={() => exec(() => emailDocument("quotation", q.id))}><Icon name="mail-check" className="size-3.5 text-brand" /> Email PDF</Btn>}
+              {isAdmin && q.status === "draft" && <Btn size="sm" tone="accent" disabled={pending} onClick={() => exec(() => setQuoteStatus({ id: q.id, status: "approved" }), "Quotation approved")}>Approve</Btn>}
+              {isAdmin && q.status === "approved" && <Btn size="sm" tone="soft" disabled={pending} onClick={() => exec(() => setQuoteStatus({ id: q.id, status: "sent" }), "Marked as sent outside Makerbangla")}>Record external send</Btn>}
+              {isAdmin && q.status === "sent" && <Btn size="sm" tone="accent" disabled={pending} onClick={() => exec(() => setQuoteStatus({ id: q.id, status: "accepted" }), "Customer acceptance recorded")}>Record acceptance</Btn>}
+              {isAdmin && q.status === "draft" && <ConfirmButton size="icon" label="Delete quotation" onConfirm={() => exec(() => deleteQuote({ id: q.id }), "Quotation deleted")} className="ml-auto" />}
             </div>
           </Card>
         );

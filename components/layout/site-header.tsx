@@ -3,8 +3,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowRight, ChevronDown, Headphones, LayoutGrid, Search, UserRound } from "lucide-react";
-import { categories, products } from "@/lib/data/catalog";
-import { brands, collections, deals, getProduct } from "@/lib/catalog";
+import { categories, type Product } from "@/lib/data/catalog";
+import { brands, collections, deals } from "@/lib/catalog";
+import { storeProducts } from "@/lib/backend";
 import { deliveryOptions, mainNav, site } from "@/lib/site";
 import { bdt, cn, discount } from "@/lib/utils";
 import { TopTicker, type TickerItem } from "./top-ticker";
@@ -31,20 +32,24 @@ async function MemberEntry({ compact = false }: { compact?: boolean }) {
 }
 
 /** Announcement bar messages, built from live catalog data (no invented sales or shipment figures). */
-function tickerItems(): TickerItem[] {
+function tickerItems(products: Product[]): TickerItem[] {
   const items: TickerItem[] = [];
-  const featured = getProduct("raspberry-pi-4");
+  const featured = products.find((product) => product.slug === "raspberry-pi-4");
   if (featured) items.push({ icon: "featured", lead: "Featured", text: `${featured.name} — ${bdt(featured.price)}`, href: `/products/${featured.slug}` });
-  const best = [...deals()].sort((a, b) => discount(b.price, b.oldPrice) - discount(a.price, a.oldPrice))[0];
+  const best = deals(products).sort((a, b) => discount(b.price, b.oldPrice) - discount(a.price, a.oldPrice))[0];
   if (best) items.push({ icon: "offer", lead: `${discount(best.price, best.oldPrice)}% off`, text: `${best.name}, now ${bdt(best.price)}`, href: `/products/${best.slug}` });
   const [inside, outside] = deliveryOptions;
   items.push({ icon: "delivery", lead: "Delivery", text: `${inside.label} ${bdt(inside.fee)} · ${outside.label} ${bdt(outside.fee)} · Cash on delivery`, href: "/info#delivery" });
   const fresh = products.filter((p) => p.isNew);
   if (fresh.length) items.push({ icon: "new", lead: "Just landed", text: `${fresh.length} new arrivals — ${fresh.slice(0, 2).map((p) => p.name.split(" (")[0].split(",")[0]).join(", ")} and more`, href: "/shop?collection=new" });
   items.push({ icon: "deadline", lead: "Deals", text: "Monthly deals end in", href: "/shop?collection=deals" });
-  const lab = getProduct("digital-oscilloscope");
+  const lab = products.find((product) => product.slug === "digital-oscilloscope");
   if (lab) items.push({ icon: "equipment", lead: "Lab grade", text: `${lab.name} — ${bdt(lab.price)}`, href: `/products/${lab.slug}` });
   return items;
+}
+
+async function CatalogTicker() {
+  return <TopTicker items={tickerItems(await storeProducts())} fallback={`Welcome to ${site.name} — parts, kits and lab gear for every engineering student.`} />;
 }
 
 /** Hover / focus dropdown — no client JS. */
@@ -188,7 +193,7 @@ export function SiteHeader() {
       {/* Utility strip — scrolls away */}
       <div className="bg-tile-yellow text-[12px] font-bold text-tile-navy sm:text-[12.5px] print:hidden">
         <div className="container-x flex h-9 items-center justify-between gap-6">
-          <TopTicker items={tickerItems()} fallback={`Welcome to ${site.name} — parts, kits and lab gear for every engineering student.`} />
+          <Suspense><CatalogTicker /></Suspense>
           <nav aria-label="Utility" className="hidden shrink-0 items-center gap-5 md:flex">
             <Link href="/shop" className="underline-offset-4 hover:underline">Catalogue</Link>
             <Link href="/learn/lab-guides" className="underline-offset-4 hover:underline">Lab Guides</Link>

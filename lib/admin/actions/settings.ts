@@ -1,13 +1,16 @@
 "use server";
 
 import { z } from "zod";
-import { mediaOrPath, run, str, UserError } from "../action";
-import { endSession, startSession } from "../auth";
+import { mediaOrPath, run, str, teamMutation, teamRequest, UserError } from "../action";
+import { endSession, startSession, storeTeamToken } from "../auth";
+import { hasBackend } from "@/lib/backend";
+import { updateTag } from "next/cache";
 import { adminPasswordHash } from "../admin-account";
 import { log, mutate, readDb } from "../db";
 import { hashPassword, verifyPassword } from "../session";
 
 export async function updateProfile(input: unknown) {
+  if (hasBackend()) return teamMutation<null>("/settings/profile", input, "PATCH");
   return run(null, z.object({ name: str(80, 2, "Name"), title: str(80, 2, "Title"), photo: z.union([z.literal(""), mediaOrPath]) }), input, (d, user) =>
     mutate((db) => {
       if (user.role === "admin") db.profile = { ...db.profile, name: d.name, title: d.title, photo: d.photo || undefined };
@@ -28,6 +31,12 @@ const passwordSchema = z
 
 /** Changing the password signs out every other device (session version bump) and keeps this one signed in. */
 export async function changePassword(input: unknown) {
+  if (hasBackend()) {
+    const result = await teamRequest<{ token: string }>("/settings/password", { body: input });
+    if (!result.ok) return result;
+    await storeTeamToken(result.data.token);
+    return { ok: true as const, data: null };
+  }
   return run(null, passwordSchema, input, async (d, user) => {
     const db = await readDb();
     const stored = user.role === "admin" ? db.profile.passwordHash ?? adminPasswordHash : db.employees.find((e) => e.id === user.id)?.passwordHash ?? "";
@@ -49,6 +58,11 @@ export async function changePassword(input: unknown) {
 }
 
 export async function signOutEverywhere() {
+  if (hasBackend()) {
+    const result = await teamRequest<null>("/settings/sign-out-everywhere", { method: "POST" });
+    if (result.ok) await endSession();
+    return result;
+  }
   return run(null, z.null(), null, async (_, user) => {
     await mutate((db) => {
       if (user.role === "admin") db.profile.sessionVersion = (db.profile.sessionVersion ?? 1) + 1;
@@ -61,6 +75,11 @@ export async function signOutEverywhere() {
 
 /** Removes every record marked as sample (orders, expenses, leads, sample team, tasks, notes, traffic). */
 export async function clearSampleData() {
+  if (hasBackend()) {
+    const result = await teamMutation<null>("/settings/clear-sample");
+    if (result.ok) updateTag("reviews");
+    return result;
+  }
   return run("admin", z.null(), null, (_, user) =>
     mutate((db) => {
       const sampleTeam = new Set(db.employees.filter((e) => e.sample).map((e) => e.id));
@@ -86,6 +105,10 @@ export async function clearSampleData() {
 
 /** Full JSON backup (password hashes left out). */
 export async function exportBackup() {
+  if (hasBackend()) {
+    const result = await teamRequest<object>("/settings/backup");
+    return result.ok ? { ok: true as const, data: JSON.stringify(result.data, null, 2) } : result;
+  }
   return run("admin", z.null(), null, async () => {
     const db = structuredClone(await readDb());
     delete db.profile.passwordHash;
@@ -96,6 +119,7 @@ export async function exportBackup() {
 
 /** Clears the team chat history. */
 export async function clearChat() {
+  if (hasBackend()) return teamMutation<null>("/chat", undefined, "DELETE");
   return run("admin", z.null(), null, (_, user) =>
     mutate((db) => {
       db.messages = [];

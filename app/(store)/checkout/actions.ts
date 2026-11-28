@@ -2,6 +2,7 @@
 
 import { headers } from "next/headers";
 import { log, mutate } from "@/lib/admin/db";
+import { backendRequest, hasBackend } from "@/lib/backend";
 import { products } from "@/lib/data/catalog";
 import { normalizeBdPhone, type Order, type OrderLine, type PlaceOrderState } from "@/lib/order";
 import { clientIp, limiter } from "@/lib/rate-limit";
@@ -35,6 +36,12 @@ function orderId(now: Date) {
 }
 
 export async function placeOrder(_: PlaceOrderState, form: FormData): Promise<PlaceOrderState> {
+  if (hasBackend()) {
+    const body = Object.fromEntries(["name", "phone", "email", "delivery", "address", "city", "area", "note", "items", "company", "expectedTotal"].map((field) => [field, String(form.get(field) ?? "")]));
+    const result = await backendRequest<Order>("/orders", { body, checkoutKey: String(form.get("checkoutKey") ?? "") || undefined });
+    return result.ok ? { ok: true, order: result.data } : { ok: false, message: result.error, errors: result.fields };
+  }
+  if (process.env.NODE_ENV === "production") return { ok: false, message: `Online checkout is opening soon. Please call ${site.phone} to place this order.` };
   // Honeypot: bots fill every field.
   if (form.get("company")) return { ok: false, message: "Something went wrong. Please try again." };
 
@@ -95,30 +102,12 @@ export async function placeOrder(_: PlaceOrderState, form: FormData): Promise<Pl
     demo: false,
   };
 
-  const api = process.env.API_URL;
-  if (!api) {
-    // No order backend yet: allow a local preview in development, refuse in production so no order is silently lost.
-    if (process.env.NODE_ENV === "production") {
-      return { ok: false, message: `Online checkout is opening soon. Please call ${site.phone} to place this order.` };
-    }
-    // Preview orders also land in the dashboard's local store, so the order flow can be tried end to end.
+  try {
     await mutate((db) => {
       db.orders.unshift({ ...order, demo: true, status: "pending", payments: [], source: "website", history: [{ status: "pending", at: order.createdAt, by: "Website" }] });
       log(db, "Website", `received order ${order.id}`);
-    }).catch(() => {});
-    return { ok: true, order: { ...order, demo: true } };
-  }
-
-  try {
-    const res = await fetch(new URL("/orders", api), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(order),
-      signal: AbortSignal.timeout(8000),
-      cache: "no-store",
     });
-    if (!res.ok) throw new Error(String(res.status));
-    return { ok: true, order };
+    return { ok: true, order: { ...order, demo: true } };
   } catch {
     return { ok: false, message: `We couldn't place your order right now. Please try again or call ${site.phone}.` };
   }

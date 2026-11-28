@@ -1,7 +1,9 @@
 "use server";
 
+import { hasBackend } from "@/lib/backend";
+
 import { z } from "zod";
-import { idOf, run, str, UserError } from "../action";
+import { idOf, run, str, UserError, teamMutation } from "../action";
 import { log, mutate, readDb, uid } from "../db";
 import { sendMail } from "../mail";
 import { contactStatuses, leadSources } from "../types";
@@ -13,6 +15,7 @@ const ids = z.array(idOf).min(1).max(500);
 
 /** Approve, mark as spam, archive or reopen website messages. */
 export async function setContactStatus(input: { ids: string[]; status: string }) {
+  if (hasBackend()) return teamMutation<null>("/contacts/status", input, "POST");
   return run("clients", z.object({ ids, status: z.enum(contactStatuses) }), input, ({ ids, status }, user) =>
     mutate((db) => {
       const hit = db.contacts.filter((c) => ids.includes(c.id));
@@ -24,6 +27,7 @@ export async function setContactStatus(input: { ids: string[]; status: string })
 }
 
 export async function deleteContacts(input: { ids: string[] }) {
+  if (hasBackend()) return teamMutation<null>("/contacts/delete", input, "POST");
   return run("clients", z.object({ ids }), input, ({ ids }, user) =>
     mutate((db) => {
       const before = db.contacts.length;
@@ -36,6 +40,7 @@ export async function deleteContacts(input: { ids: string[] }) {
 
 /** Turns an approved message into a lead in Clients & leads. */
 export async function contactToLead(input: { id: string; source: string }) {
+  if (hasBackend()) return teamMutation<null>(`/contacts/${encodeURIComponent(input.id)}/lead`, input, "POST");
   return run("clients", z.object({ id: idOf, source: z.enum(leadSources) }), input, ({ id, source }, user) =>
     mutate((db) => {
       const c = db.contacts.find((x) => x.id === id);
@@ -51,6 +56,7 @@ export async function contactToLead(input: { id: string; source: string }) {
 
 /** Reply to a website message. Sent from the server when mail is configured; otherwise the client opens the mail app. */
 export async function replyContact(input: { id: string; text: string }) {
+  if (hasBackend()) return teamMutation<{ sent: boolean; to: string; subject: string }>(`/contacts/${encodeURIComponent(input.id)}/reply`, input, "POST");
   return run("clients", z.object({ id: idOf, text: body }), input, async ({ id, text }, user) => {
     const c = (await readDb()).contacts.find((x) => x.id === id);
     if (!c) throw new UserError("That message no longer exists.");
@@ -73,6 +79,7 @@ export async function replyContact(input: { id: string; text: string }) {
 
 /** New email to a customer, lead or anyone. */
 export async function sendEmail(input: { to: string; subject: string; text: string; ref?: string }) {
+  if (hasBackend()) return teamMutation<{ sent: boolean; to: string; subject: string }>("/mail", input, "POST");
   return run("clients", z.object({ to: z.email("Enter a valid email address.").max(254), subject, text: body, ref: str(40).optional() }), input, async ({ to, subject, text, ref }, user) => {
     const sent = await sendMail({ to, subject, text });
     return mutate((db) => {
@@ -85,6 +92,7 @@ export async function sendEmail(input: { to: string; subject: string; text: stri
 }
 
 export async function clearMailLog() {
+  if (hasBackend()) return teamMutation<null>("/mail", undefined, "DELETE");
   return run("admin", z.null(), null, (_, user) =>
     mutate((db) => {
       db.mails = [];

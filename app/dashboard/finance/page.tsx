@@ -6,9 +6,10 @@ import { ArrowRight, Calculator } from "lucide-react";
 import { Card, Kpi, PageHeader, Table } from "@/components/dashboard/ui";
 import { requireUser } from "@/lib/admin/auth";
 import { readDb } from "@/lib/admin/db";
-import { bySource, DAY, dayKey, delta, dueOf, monthly, requestNow, sourceLabel, topProducts, totals } from "@/lib/admin/metrics";
+import { bySource, DAY, dayKey, delta, dueOf, monthly, requestNow, sourceLabel, topProducts, totals, type FinanceWorkspace } from "@/lib/admin/metrics";
 import type { ReportInput } from "@/lib/admin/pdf";
-import type { Db } from "@/lib/admin/types";
+import { teamData } from "@/lib/admin/action";
+import { hasBackend } from "@/lib/backend";
 import { bdt } from "@/lib/utils";
 
 export const metadata = { title: "Finance" };
@@ -16,7 +17,7 @@ export const metadata = { title: "Finance" };
 const short = (n: number) => new Intl.NumberFormat("en-IN", { notation: "compact", maximumFractionDigits: 1 }).format(n);
 const fmtDay = (ms: number) => new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Dhaka" });
 
-function report(db: Db, title: string, from: number, to: number): ReportInput {
+function report(db: FinanceWorkspace, title: string, from: number, to: number): ReportInput {
   const t = totals(db, from, to);
   const byCat = new Map<string, number>();
   db.expenses.filter((e) => Date.parse(`${e.date}T00:00:00+06:00`) >= from && Date.parse(`${e.date}T00:00:00+06:00`) < to).forEach((e) => byCat.set(e.category, (byCat.get(e.category) ?? 0) + e.amount));
@@ -39,7 +40,7 @@ function report(db: Db, title: string, from: number, to: number): ReportInput {
 
 export default async function FinancePage() {
   await requireUser("finance");
-  const db = await readDb();
+  const db = hasBackend() ? await teamData<FinanceWorkspace>("/finance-workspace") : await readDb();
   const now = await requestNow();
   const today = dayKey(now);
   const monthStart = Date.parse(`${today.slice(0, 7)}-01T00:00:00+06:00`);

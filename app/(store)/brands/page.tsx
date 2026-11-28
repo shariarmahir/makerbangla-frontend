@@ -3,7 +3,8 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { products } from "@/lib/data/catalog";
-import { brands } from "@/lib/catalog";
+import { brands, brandsOf } from "@/lib/catalog";
+import { storeProducts } from "@/lib/backend";
 import { slugify } from "@/lib/utils";
 
 export const metadata: Metadata = {
@@ -13,7 +14,8 @@ export const metadata: Metadata = {
   alternates: { canonical: "/brands" },
 };
 
-export default function BrandsPage() {
+export default async function BrandsPage() {
+  const brands = brandsOf(await storeProducts());
   return (
     <div className="container-x py-6 sm:py-8">
       <nav aria-label="Breadcrumb" className="mb-4 text-[11.5px] text-subtle">

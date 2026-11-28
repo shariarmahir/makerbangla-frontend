@@ -1,6 +1,5 @@
 import { BrandStrip } from "@/components/home/brand-strip";
 import { CampaignTiles } from "@/components/home/campaign-tiles";
-import { CategoryRail } from "@/components/home/category-rail";
 import { CategoryShowcase } from "@/components/home/category-showcase";
 import { ComponentFinder } from "@/components/home/component-finder";
 import { ContactCta } from "@/components/home/contact-cta";
@@ -8,6 +7,7 @@ import { Deals } from "@/components/home/deals";
 import { EduHub } from "@/components/home/edu-hub";
 import { FeatureStrip } from "@/components/home/feature-strip";
 import { Hero } from "@/components/home/hero";
+import { MakerStory } from "@/components/home/maker-story";
 import { PromoBanners } from "@/components/home/promo-banners";
 import { PromoRotator } from "@/components/home/promo-rotator";
 import { Reviews } from "@/components/home/reviews";
@@ -55,7 +55,7 @@ export default function HomePage() {
       <h1 className="sr-only">{site.name} — engineering components, lab equipment and project kits in Bangladesh</h1>
       <ComponentFinder />
       <Hero />
-      <CategoryRail />
+      <MakerStory />
       <CampaignTiles />
       <FeatureStrip />
       <Deals />
@@ -85,9 +85,9 @@ export default function HomePage() {
           { slug: "prototyping", image: "breadboard-830" },
         ]}
       />
+      <Reviews />
       <TechInsights />
       <ContactCta />
-      <Reviews />
     </>
   );
 }

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { categoryCount, getCategory, productsIn } from "@/lib/catalog";
+import { storeProducts } from "@/lib/backend";
 import { categoryTone } from "@/lib/tones";
 import { cn } from "@/lib/utils";
 import { ProductCard } from "@/components/product/product-card";
@@ -16,7 +17,7 @@ const defaultRows: Row[] = [
   { slug: "microcontrollers", image: "arduino-uno-r3" },
 ];
 
-function HeadTile({ row }: { row: Row }) {
+function HeadTile({ row, count }: { row: Row; count: number }) {
   const category = getCategory(row.slug)!;
   const tone = categoryTone(row.slug);
   const href = `/shop?category=${row.slug}`;
@@ -45,22 +46,23 @@ function HeadTile({ row }: { row: Row }) {
 
       <div>
         <MagicLink href={href} variant={tone.button} size="sm">
-          View all <span className={cn("tabular-nums", tone.dark ? "opacity-80" : "opacity-70")}>{categoryCount(row.slug)}</span> <ArrowRight className="size-3.5" />
+          View all <span className={cn("tabular-nums", tone.dark ? "opacity-80" : "opacity-70")}>{count}</span> <ArrowRight className="size-3.5" />
         </MagicLink>
       </div>
     </div>
   );
 }
 
-export function CategoryShowcase({ rows = defaultRows, className, label = "Shop by category" }: { rows?: Row[]; className?: string; label?: string }) {
+export async function CategoryShowcase({ rows = defaultRows, className, label = "Shop by category" }: { rows?: Row[]; className?: string; label?: string }) {
+  const catalogue = await storeProducts();
   return (
     <section aria-label={label} className={cn("bg-soft py-8 sm:py-10", className)}>
       <div className="container-x space-y-8 sm:space-y-10">
         {rows.map((row) => (
           <div key={row.slug} className="reveal grid gap-x-5 gap-y-4 lg:grid-cols-[1fr_4fr]">
-            <HeadTile row={row} />
+            <HeadTile row={row} count={categoryCount(row.slug, catalogue)} />
             <div className="grid grid-cols-2 gap-x-3 gap-y-12 pt-9 sm:grid-cols-4 sm:gap-x-4">
-              {productsIn(row.slug).map((p) => (
+              {productsIn(row.slug, 4, catalogue).map((p) => (
                 <ProductCard key={p.slug} product={p} sizes="(min-width:1024px) 250px, (min-width:640px) 24vw, 48vw" />
               ))}
             </div>
