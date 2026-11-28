@@ -20,8 +20,8 @@ export function ReviewComposer() {
 
   return (
     <Dialog.Root>
-      <Dialog.Trigger render={<MagicButton type="button" variant="accent" faceClassName="w-full" className="w-full" />}>
-        <PenLine className="size-4" /> Write a review
+      <Dialog.Trigger render={<MagicButton type="button" variant="accent" size="sm" faceClassName="min-h-11" className="rounded-xl focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2" />}>
+        <PenLine aria-hidden className="size-4" /> Write a review
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-[60] bg-tile-midnight/45 backdrop-blur-[2px] transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0" />

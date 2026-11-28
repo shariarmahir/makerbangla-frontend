@@ -50,7 +50,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     // suppressHydrationWarning only covers these two elements' own attributes (one level deep):
     // browser extensions (QuillBot, Grammarly, dark-mode tools…) stamp attributes on <html>/<body>
     // before React hydrates. Content mismatches inside are still reported.
-    <html lang="en" className={inter.variable} suppressHydrationWarning>
+    <html lang="en" className={inter.variable} data-scroll-behavior="smooth" suppressHydrationWarning>
       <body className="flex min-h-dvh flex-col overflow-x-clip" suppressHydrationWarning>
         {children}
       </body>

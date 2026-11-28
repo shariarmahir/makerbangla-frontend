@@ -75,7 +75,7 @@ export function PersonalStudio({ editing }: { editing: boolean }) {
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
       <div className={`relative isolate flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-3xl bg-tile-midnight px-5 py-6 text-white sm:px-8 ${editing ? "min-h-52 sm:min-h-60" : ""}`}>
         {editing && <>
-          <Image src="/images/learning/circuit-forge.webp" fill alt="" sizes="(min-width: 1280px) 1280px, 100vw" className="-z-20 object-cover object-center" />
+          <Image src="/images/learning/circuit-forge.webp" fill alt="" loading="eager" sizes="(min-width: 1280px) 1280px, 100vw" className="-z-20 object-cover object-center" />
           <div aria-hidden className="absolute inset-0 -z-10 bg-linear-to-r from-ink via-ink/90 to-ink/35" />
         </>}
         <div className="min-w-0">

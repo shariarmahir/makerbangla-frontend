@@ -256,42 +256,6 @@
 }
 @keyframes chart-grow-x { from { transform: scaleX(0); } }
 
-/* Footer credit: "Kandari Lab" in a flowing brand-colour gradient with a soft glow (static for reduced motion). */
-.kandari {
-  background: linear-gradient(90deg, var(--color-tile-yellow), var(--color-tile-white), var(--color-tile-sky), color-mix(in srgb, var(--color-brand) 70%, white), var(--color-tile-butter), var(--color-tile-yellow));
-  background-size: 300% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  font-weight: 900;
-  letter-spacing: 0.01em;
-  filter: drop-shadow(0 0 12px color-mix(in srgb, var(--color-tile-yellow) 40%, transparent));
-}
-@media (prefers-reduced-motion: no-preference) {
-  .kandari {
-    animation: kandari-flow 6s linear infinite;
-  }
-  .kandari-dot {
-    animation: kandari-pulse 1.8s ease-in-out infinite;
-  }
-}
-@keyframes kandari-flow {
-  to { background-position: 300% 0; }
-}
-@keyframes kandari-pulse {
-  50% { transform: scale(1.5); opacity: 0.55; }
-}
-
-/* Footer CTA card: a 1px edge in the brand colours that drifts slowly around (static for reduced motion). */
-.footer-edge {
-  background: linear-gradient(110deg, var(--color-tile-yellow), var(--color-brand), color-mix(in srgb, var(--color-tile-navy) 60%, transparent), var(--color-tile-sky), var(--color-tile-yellow));
-  background-size: 300% 100%;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .footer-edge {
-    animation: kandari-flow 10s linear infinite;
-  }
-}
 @keyframes learning-topic-glow {
   from { box-shadow: 0 0 0 transparent; }
   to { box-shadow: 0 0 12px color-mix(in srgb, var(--topic-glow) 58%, transparent); }
@@ -300,5 +264,234 @@
 @media (prefers-reduced-motion: no-preference) {
   .learning-topic:is(:hover, :focus-visible) {
     animation: learning-topic-glow 450ms ease-out both;
+  }
+}
+
+/* ── Smooth scrolling (Lenis) — base rules from lenis/dist/lenis.css ── */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+.lenis.lenis-stopped {
+  overflow: clip;
+}
+.lenis.lenis-smooth iframe {
+  pointer-events: none;
+}
+
+/* ── Ruler scrollbar (components/layout/scroll-ruler.tsx): transparent, after getartcraft.com ── */
+:root {
+  --ruler-rail: 32px;
+}
+/* Desktop with a mouse: the ruler replaces the native bar and keeps a slim gutter so ticks never sit on content. */
+@media (min-width: 1024px) and (pointer: fine) {
+  html[data-ruler] {
+    scrollbar-width: none;
+  }
+  html[data-ruler]::-webkit-scrollbar {
+    display: none;
+  }
+  html[data-ruler] body {
+    padding-right: var(--ruler-rail);
+  }
+}
+.ruler {
+  --ruler-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ruler-blue: var(--color-brand);
+  --ruler-amber: color-mix(in oklab, var(--color-tile-yellow) 70%, var(--color-sale));
+  /* The you-are-here line: blue at the top of the page, yellow at the bottom. */
+  --ruler-ink: color-mix(in oklab, var(--ruler-blue) calc((1 - var(--p, 0)) * 100%), var(--ruler-amber));
+}
+.ruler-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+/* Long ruler at page scale that slides with the content; folds to the viewport height on hover. */
+.ruler-track {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: calc(var(--docH, 1000) * 1px);
+  transform: translate3d(0, calc(18px + var(--p, 0) * (var(--railH, 800) - var(--docH, 1000)) * 1px), 0);
+  will-change: transform;
+}
+.ruler[data-map="true"] .ruler-track {
+  height: calc(var(--railH, 800) * 1px);
+  transform: translate3d(0, 18px, 0);
+}
+.ruler[data-morph] .ruler-track {
+  transition:
+    height 0.6s var(--ruler-ease),
+    transform 0.6s var(--ruler-ease);
+}
+.ruler-scale {
+  position: absolute;
+  inset: 0;
+}
+.ruler-scale-blue {
+  color: var(--ruler-blue);
+  clip-path: inset(0 0 calc((1 - var(--p, 0)) * 100%) 0);
+}
+.ruler-scale-yellow {
+  color: var(--ruler-amber);
+  clip-path: inset(calc(var(--p, 0) * 100%) 0 0 0);
+}
+.ruler-num {
+  font: 600 8px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+}
+/* You are here */
+.ruler-marker {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(18px + var(--p, 0) * var(--railH, 800) * 1px);
+  height: 0;
+  transition: opacity 0.3s ease;
+}
+.ruler[data-empty="true"] .ruler-marker,
+.ruler[data-empty="true"] .ruler-range {
+  opacity: 0 !important;
+}
+.ruler-marker-line {
+  position: absolute;
+  inset-inline: 0;
+  top: -0.5px;
+  height: 1px;
+  background: var(--ruler-ink);
+  box-shadow: 0 0 6px var(--ruler-ink);
+}
+.ruler-marker-pct {
+  position: absolute;
+  right: 1px;
+  top: 4px;
+  display: inline-flex;
+  font: 700 8px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.06em;
+  color: var(--ruler-ink);
+  text-shadow: 0 0 3px white, 0 0 6px white;
+}
+.ruler-digits {
+  display: inline-flex;
+}
+.ruler-digit-window {
+  display: inline-block;
+  height: 1em;
+  overflow: hidden;
+  line-height: 1;
+}
+.ruler-digit-col {
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.5s var(--ruler-ease, ease);
+}
+.ruler-digit-col > span {
+  height: 1em;
+  line-height: 1;
+}
+/* Map mode: visible range, pointer guide, soft panel with section names */
+.ruler-range {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(18px + var(--vt, 0) * var(--railH, 800) * 1px);
+  height: calc(var(--vh, 0.1) * var(--railH, 800) * 1px);
+  background: color-mix(in oklab, var(--color-tile-navy) 8%, transparent);
+  border-block: 1px solid color-mix(in oklab, var(--color-tile-navy) 30%, transparent);
+  opacity: 0;
+  transition: opacity 0.35s var(--ruler-ease);
+}
+.ruler-guide {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(18px + var(--h, 0) * var(--railH, 800) * 1px);
+  height: 0;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  pointer-events: none;
+}
+.ruler-guide::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: -1px;
+  height: 2px;
+  background: var(--color-tile-navy);
+}
+.ruler-guide::after {
+  content: attr(data-label) "%";
+  position: absolute;
+  right: calc(100% + 6px);
+  top: -4px;
+  font: 700 8px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.06em;
+  color: var(--color-tile-navy);
+}
+.ruler-panel {
+  opacity: 0;
+  transition: opacity 0.45s var(--ruler-ease);
+  background: linear-gradient(to left, rgb(255 255 255 / 0.82), rgb(255 255 255 / 0.55) 45%, transparent);
+  backdrop-filter: blur(6px);
+  mask-image: linear-gradient(to left, black 40%, transparent);
+}
+.ruler-section {
+  position: absolute;
+  right: calc(var(--ruler-rail) + 14px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: color-mix(in oklab, var(--color-ink) 50%, transparent);
+  opacity: 0;
+  transform: translate(10px, -50%);
+  transition:
+    opacity 0.4s var(--ruler-ease),
+    transform 0.5s var(--ruler-ease),
+    color 0.25s ease;
+}
+.ruler-section::after {
+  content: "";
+  width: 10px;
+  height: 1px;
+  background: currentColor;
+  transition: width 0.3s var(--ruler-ease);
+}
+.ruler-section[data-active="true"] {
+  color: var(--color-tile-navy);
+}
+.ruler-section[data-active="true"]::after {
+  width: 22px;
+  background: var(--ruler-ink);
+}
+.ruler[data-map="true"] .ruler-panel,
+.ruler[data-map="true"] .ruler-range,
+.ruler[data-map="true"] .ruler-guide {
+  opacity: 1;
+}
+.ruler[data-map="true"] .ruler-section {
+  opacity: 1;
+  transform: translate(0, -50%);
+}
+
+/* ── Page enter (app/(store)/template.tsx): soft rise on every navigation ── */
+@keyframes page-in {
+  from {
+    opacity: 0.01;
+    transform: translateY(14px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .page-in {
+    /* `backwards` only: no transform is left behind, so fixed/sticky children are unaffected after the entrance. */
+    animation: page-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) backwards;
   }
 }

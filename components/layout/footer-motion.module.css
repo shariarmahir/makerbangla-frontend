@@ -1,0 +1,51 @@
+.wordmark {
+  display: inline-block;
+  color: var(--color-tile-midnight);
+  font-size: 1rem;
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: -0.045em;
+}
+
+.wordmark span {
+  font-size: 1.22em;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .slide[data-active="true"] .headline {
+    animation: zoom-in 520ms cubic-bezier(0.2, 0.85, 0.25, 1) both;
+    transform-origin: left center;
+  }
+
+  .slide[data-active="true"] .art {
+    animation: zoom-pop 650ms cubic-bezier(0.25, 0.85, 0.28, 1) both;
+  }
+
+  .slide[data-active="true"] .detail {
+    animation: zoom-in 520ms cubic-bezier(0.2, 0.85, 0.25, 1) 70ms both;
+    transform-origin: left center;
+  }
+
+  @supports (animation-timeline: view()) {
+    .wordmark {
+      animation: zoom-pop linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 100%;
+    }
+  }
+
+  .wordmark:hover {
+    animation: zoom-pop 620ms ease-out both;
+  }
+}
+
+@keyframes zoom-in {
+  from { transform: scale(0.94); }
+  to { transform: scale(1); }
+}
+
+@keyframes zoom-pop {
+  0% { transform: scale(0.93); }
+  65% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}

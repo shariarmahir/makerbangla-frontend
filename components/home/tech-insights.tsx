@@ -23,12 +23,12 @@ export function TopicChip({ topic, className }: { topic: Topic; className?: stri
 /** Whole-card link: the title's link stretches over the card, with the focus ring drawn on the card. */
 const cover = "outline-none after:absolute after:inset-0 after:z-10 focus-visible:after:ring-4";
 
-export function ArticleCard({ a, tone, className, sizes = "(min-width:1024px) 320px, (min-width:640px) 50vw, 80vw" }: { a: Article; tone?: ToneName; className?: string; sizes?: string }) {
+export function ArticleCard({ a, tone, className, loading, sizes = "(min-width:1024px) 320px, (min-width:640px) 50vw, 80vw" }: { a: Article; tone?: ToneName; className?: string; loading?: "eager"; sizes?: string }) {
   const t = tones[tone ?? topicCard[a.topic]];
   return (
     <article className={cn("group relative flex flex-col rounded-[24px] p-2 transition-[translate,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:shadow-[0_28px_50px_-30px_rgb(14_31_77/0.7)]", t.bg, className)}>
       <div className="relative aspect-16/10 overflow-hidden rounded-[18px] bg-black/10">
-        <Image src={a.image} alt="" fill sizes={sizes} className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]" />
+        <Image src={a.image} alt="" fill loading={loading} sizes={sizes} className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]" />
         <span aria-hidden className="absolute inset-0 bg-linear-to-t from-black/30 via-transparent to-black/10" />
         <TopicChip topic={a.topic} className="absolute top-3 left-3 shadow-[0_6px_16px_-6px_rgb(0_0_0/0.5)]" />
         <span aria-hidden className="absolute top-3 right-3 grid size-9 place-items-center rounded-full bg-white text-tile-navy shadow-[0_8px_20px_-8px_rgb(0_0_0/0.6)] transition-[rotate,background-color] duration-300 group-hover:rotate-45 group-hover:bg-tile-yellow">

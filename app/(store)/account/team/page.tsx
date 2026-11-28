@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { ArrowRight, LayoutDashboard, ShieldCheck, ShoppingBag, UserRoundCheck } from "lucide-react";
 import { SignInForm } from "@/components/account/sign-in-form";
@@ -32,6 +33,7 @@ async function SessionHint() {
 
 /** One-click employee demo, offered only while the store is pure sample data (see `lib/admin/demo.ts`). */
 async function DemoAccess() {
+  await connection();
   const db = await readDb();
   const e = demoEmployee(db);
   if (!e) return null;

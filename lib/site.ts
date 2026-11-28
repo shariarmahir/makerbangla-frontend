@@ -11,7 +11,7 @@ export const site = {
   whatsapp: "8801711991079",
   email: "info.makerbangla@gmail.com",
   address: { street: "Adabor 10, Mohammadpur", city: "Dhaka", country: "BD" },
-  builder: "Kandari Lab",
+  builder: "MyTriX",
 } as const;
 
 export const mainNav = [

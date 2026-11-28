@@ -1,140 +1,154 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowUp, Banknote, Mail, MapPin, MessageCircle, Phone, Send, Store, Truck } from "lucide-react";
-import { MagicAnchor, MagicLink } from "@/components/ui/magic-button";
+import { ChevronDown, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
+import { activePromos } from "@/lib/active-promos";
 import { categories, departmentNames, departments } from "@/lib/data/catalog";
-import { deliveryOptions, site, whatsappLink } from "@/lib/site";
+import { site, whatsappLink } from "@/lib/site";
+import { bdt } from "@/lib/utils";
+import { FooterPromotions, type FooterPromotion } from "./footer-promotions";
+import styles from "./footer-motion.module.css";
 
 async function buildYear() {
   "use cache";
   return new Date().getFullYear();
 }
 
-const head = "text-[12px] font-black tracking-[0.14em] text-tile-yellow uppercase";
-const link = "group/l relative inline-flex items-center py-0.5 text-[13.5px] text-white/70 transition-colors hover:text-white focus-visible:text-white";
-const mark = <span aria-hidden className="h-px w-0 bg-tile-yellow transition-[width,margin] duration-300 group-hover/l:mr-2 group-hover/l:w-3 group-focus-visible/l:mr-2 group-focus-visible/l:w-3" />;
-
-const company = [
+const heading = "border-b border-tile-midnight/15 pb-2 text-xs font-black tracking-[0.12em] text-tile-midnight uppercase";
+const link = "inline-flex min-h-8 items-center gap-2 rounded-sm text-sm leading-snug font-medium text-ink hover:text-brand-strong hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-strong";
+const footerContent = "mx-auto max-w-[90rem] px-[clamp(1.25rem,4vw,5rem)]";
+const learnLinks = [
   { href: "/learn", label: "Learning Hub" },
   { href: "/learn/engineering-lab", label: "CircuitForge" },
-  { href: "/learn/recipes", label: "Circuit Recipes" },
-  { href: "/learn/challenges", label: "Team Challenges" },
+  { href: "/learn/recipes", label: "Circuit recipes" },
+  { href: "/learn/lab-guides", label: "Lab guides" },
+  { href: "/learn/challenges", label: "Team challenges" },
   { href: "/learn/competitions", label: "Competitions" },
-  { href: "/learn/lab-guides", label: "Lab Guides" },
-  { href: "/blog", label: "Tech Insights" },
-  { href: "/brands", label: "Brands" },
-  { href: "/wishlist", label: "Wishlist" },
+  { href: "/blog", label: "Tech insights" },
 ];
-const help = [
+const supportLinks = [
   { href: "/info#how-to-order", label: "How to order" },
   { href: "/info#delivery", label: "Delivery" },
   { href: "/info#payment", label: "Payment" },
   { href: "/info#quotation", label: "Lab quotations" },
   { href: "/track", label: "Track your order" },
+  { href: "/wishlist", label: "Wishlist" },
   { href: "/contact", label: "Contact us" },
 ];
 
-// Straight from the checkout options in lib/site.ts — no claims beyond what checkout offers.
-const pickup = deliveryOptions.find((d) => d.id === "pickup");
-const facts = [
-  { icon: Truck, title: "Courier to every district", text: "Inside and outside Dhaka" },
-  { icon: Banknote, title: "Cash on delivery", text: "Pay when your parts arrive" },
-  { icon: Store, title: "Store pickup", text: pickup?.note ?? `${site.address.street}, ${site.address.city}` },
+const storeOffer: FooterPromotion = {
+  id: "store-offers",
+  words: ["Bench", "Deals"],
+  title: "Makerbangla offers",
+  description: "Save on components and lab gear.",
+  href: "/shop?collection=deals",
+  image: "/images/cutouts/digital-oscilloscope.webp",
+  action: "Shop offers",
+};
+
+const learningPromotions: FooterPromotion[] = [
+  { id: "learn", words: ["Learn by", "Building"], title: "Learning Hub", description: "Find your next engineering project.", href: "/learn", image: "/images/cutouts/arduino-starter-kit.webp", action: "Explore the hub" },
+  { id: "forge", words: ["Wire it", "Test it"], title: "CircuitForge", description: "Wire and test a virtual breadboard.", href: "/learn/engineering-lab", image: "/images/cutouts/breadboard-830.webp", action: "Open the lab" },
+  { id: "recipes", words: ["Follow a", "Recipe"], title: "Circuit recipes", description: "Follow a build or write your own recipe.", href: "/learn/recipes", image: "/images/cutouts/ne555-timer-ic.webp", action: "Find a recipe" },
+  { id: "guides", words: ["In the", "Lab"], title: "Lab guides", description: "Find experiments and equipment by department.", href: "/learn/lab-guides", image: "/images/cutouts/digital-multimeter.webp", action: "Find your lab" },
+  { id: "challenges", words: ["Team up", "Build it"], title: "Team challenges", description: "Build to a brief set by Makerbangla.", href: "/learn/challenges", image: "/images/cutouts/tt-gear-motor-pair.webp", action: "See challenges" },
+  { id: "competitions", words: ["Enter a", "Contest"], title: "Competitions", description: "Find engineering events in Bangladesh and abroad.", href: "/learn/competitions", image: "/images/cutouts/nema17-stepper-motor.webp", action: "Find an event" },
+  { id: "cube", words: ["Route the", "Signal"], title: "Circuit Cube", description: "Rotate modules to route a signal.", href: "/learn/engineering-lab/circuit-cube", image: "/images/cutouts/ttl-74xx-ic-kit.webp", action: "Play the puzzle" },
+  { id: "studio", words: ["Make a", "Circuit"], title: "Create your own circuit", description: "Start a custom build in CircuitForge.", href: "/learn/engineering-lab/create", image: "/images/cutouts/jumper-wire-set.webp", action: "Create a circuit" },
+  { id: "create-recipe", words: ["Plan a", "Project"], title: "Create a circuit recipe", description: "Save a parts list and build steps for your project.", href: "/learn/recipes/create", image: "/images/cutouts/resistor-kit.webp", action: "Create a recipe" },
+  { id: "insights", words: ["Tech", "Insights"], title: "Tech insights", description: "Read about the tools behind your next build.", href: "/blog", image: "/images/cutouts/esp32-devkit-v1.webp", action: "Read articles" },
 ];
 
-function Column({ title, links }: { title: string; links: { href: string; label: string }[] }) {
-  return (
-    <nav aria-label={title} className="space-y-4">
-      <h2 className={head}>{title}</h2>
-      <ul className="space-y-2">
-        {links.map((l) => <li key={l.href}><Link href={l.href} className={link}>{mark}{l.label}</Link></li>)}
-      </ul>
-    </nav>
-  );
+function FooterLinks({ links }: { links: { href: string; label: string }[] }) {
+  return <ul>{links.map(({ href, label }) => <li key={href}><Link href={href} className={link}>{label}</Link></li>)}</ul>;
 }
 
 export async function SiteFooter() {
-  const year = await buildYear();
+  const [year, promos] = await Promise.all([buildYear(), activePromos()]);
+  const offers: FooterPromotion[] = promos.map((promo) => ({
+    id: `promo-${promo.id}`,
+    words: promo.words,
+    label: promo.label,
+    title: promo.title,
+    description: promo.text,
+    price: bdt(promo.price),
+    oldPrice: promo.oldPrice ? bdt(promo.oldPrice) : undefined,
+    href: promo.href,
+    image: promo.image,
+    action: "Shop now",
+  }));
+  const lead = offers.find(({ href }) => href === "/products/raspberry-pi-4") ?? offers[0];
+  const slides = [
+    lead ?? storeOffer,
+    ...learningPromotions.slice(0, 2),
+    ...(lead ? [storeOffer] : []),
+    ...offers.filter((offer) => offer !== lead),
+    ...learningPromotions.slice(2),
+  ];
+
   return (
-    <footer id="contact" className="relative isolate mt-auto overflow-hidden bg-tile-midnight text-white print:hidden">
-      {/* Atmosphere: brand glows and a faint grid fading down from the top */}
-      <span aria-hidden className="absolute -top-48 -left-32 -z-10 size-[34rem] rounded-full bg-brand/30 blur-3xl" />
-      <span aria-hidden className="absolute top-1/3 -right-40 -z-10 size-[30rem] rounded-full bg-tile-navy/70 blur-3xl" />
-      <span aria-hidden className="absolute -bottom-40 left-1/3 -z-10 size-[24rem] rounded-full bg-tile-yellow/10 blur-3xl" />
-      <span aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(to_right,rgb(255_255_255/0.04)_1px,transparent_1px),linear-gradient(to_bottom,rgb(255_255_255/0.04)_1px,transparent_1px)] bg-[size:48px_48px] [mask-image:radial-gradient(ellipse_at_top,black,transparent_70%)]" />
+    <footer id="contact" className="mt-auto bg-soft pt-3 text-ink sm:pt-5 print:hidden">
+      <FooterPromotions slides={slides} />
 
-      <div className="container-x pt-14 sm:pt-20">
-        {/* Call-to-action card with a slowly moving brand-colour edge */}
-        <div className="footer-edge rounded-[30px] p-px shadow-[0_40px_90px_-50px_rgb(0_0_0/0.9)]">
-          <div className="relative overflow-hidden rounded-[29px] bg-tile-midnight/95 p-6 sm:p-9">
-            <span aria-hidden className="absolute -top-24 right-10 size-64 rounded-full bg-brand/25 blur-3xl" />
-            <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-              <div>
-                <p className="text-[clamp(1.7rem,3.4vw,2.7rem)] leading-[1.05] font-black tracking-tight text-balance text-tile-yellow">{site.tagline}</p>
-                <p className="mt-2.5 max-w-xl text-[14px] leading-relaxed text-white/75">Parts, lab equipment and project help for engineering students and makers across Bangladesh.</p>
-              </div>
-              <div className="flex flex-wrap gap-3">
-                <MagicAnchor href={`tel:${site.phoneIntl}`} variant="accent" rainbow><Phone className="size-4" /> {site.phone}</MagicAnchor>
-                <MagicAnchor href={whatsappLink(`Hello ${site.name}!`)} target="_blank" rel="noopener noreferrer" variant="light"><MessageCircle className="size-4" /> WhatsApp</MagicAnchor>
-                <MagicLink href="/contact" variant="brand"><Send className="size-4" /> Message us</MagicLink>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* What every order gets */}
-        <ul className="mt-5 grid gap-3 sm:grid-cols-3">
-          {facts.map(({ icon: I, title, text }) => (
-            <li key={title} className="flex items-center gap-3.5 rounded-2xl bg-white/[0.04] p-4 ring-1 ring-white/10">
-              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-tile-yellow text-tile-navy shadow-[0_10px_24px_-12px_var(--color-tile-yellow)]"><I className="size-5" /></span>
-              <span className="min-w-0">
-                <b className="block text-[13.5px] text-white">{title}</b>
-                <span className="block truncate text-[12px] text-white/65">{text}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
-
-        <div className="grid grid-cols-2 gap-x-6 gap-y-10 py-14 sm:grid-cols-4 lg:grid-cols-[1.6fr_1fr_1fr_1fr_1fr]">
-          <div className="col-span-2 space-y-6 sm:col-span-4 lg:col-span-1">
-            <Link href="/" aria-label={`${site.name} home`} className="inline-block transition-transform duration-300 hover:-translate-y-0.5">
-              <Image src="/brand/logo.png" alt={site.name} width={416} height={144} sizes="180px" className="h-14 w-auto drop-shadow-[0_10px_28px_rgb(0_158_255/0.35)]" />
+      <div className="-mt-12 w-full border-t border-ink/10 bg-tile-yellow pt-18 sm:-mt-16 sm:pt-23">
+        <div className={`${footerContent} grid grid-cols-2 gap-x-5 gap-y-8 pb-8 sm:pb-10 md:grid-cols-4 md:gap-x-6 lg:grid-cols-[1.25fr_.95fr_.95fr_.9fr_1.25fr] lg:gap-x-8 lg:pb-12`}>
+          <div className="col-span-2 min-w-0 md:col-span-4 lg:col-span-1">
+            <Link href="/" aria-label={`${site.name} home`} className="inline-flex max-w-full rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-tile-midnight">
+              <Image src="/brand/logo.png" alt={site.name} width={416} height={144} sizes="168px" className="h-auto w-42 max-w-full object-contain [filter:drop-shadow(0_1px_0_var(--color-tile-midnight))_drop-shadow(1px_0_0_var(--color-tile-midnight))]" />
             </Link>
-            <address className="grid gap-2.5 text-[13px] text-white/75 not-italic sm:grid-cols-3 lg:grid-cols-1">
-              <p className="flex items-start gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white/[0.07] text-tile-yellow ring-1 ring-white/10"><MapPin className="size-4" /></span><span className="pt-2">{site.address.street}, {site.address.city}</span></p>
-              <a href={`tel:${site.phoneIntl}`} className="group/c flex items-center gap-3 hover:text-white"><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white/[0.07] text-tile-yellow ring-1 ring-white/10 transition-colors group-hover/c:bg-tile-yellow group-hover/c:text-tile-navy"><Phone className="size-4" /></span>{site.phone}</a>
-              <a href={`mailto:${site.email}`} className="group/c flex items-center gap-3 break-all hover:text-white"><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white/[0.07] text-tile-yellow ring-1 ring-white/10 transition-colors group-hover/c:bg-tile-yellow group-hover/c:text-tile-navy"><Mail className="size-4" /></span>{site.email}</a>
+            <p className="mt-3 max-w-[33ch] text-sm leading-relaxed text-ink">Electronic components, project kits, and lab equipment for students and makers in Bangladesh.</p>
+            <a href={whatsappLink(`Hello ${site.name}!`)} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-tile-midnight px-4 text-sm font-bold text-white hover:bg-brand-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-strong">
+              <MessageCircle aria-hidden="true" className="size-4" /> WhatsApp
+            </a>
+          </div>
+
+          <nav aria-label="Footer shop" className="min-w-0">
+            <h2 className={heading}>Shop</h2>
+            <div className="mt-3">
+              <FooterLinks links={[
+                ...categories.slice(0, 7).map(({ slug, name }) => ({ href: `/shop?category=${slug}`, label: name })),
+                { href: "/brands", label: "Brands" },
+              ]} />
+              <details className="group/departments">
+                <summary className={`${link} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>Departments <ChevronDown aria-hidden="true" className="size-3.5 group-open/departments:rotate-180" /></summary>
+                <div className="border-l border-ink/25 pl-2"><FooterLinks links={departments.map((department) => ({ href: `/shop?department=${department}`, label: departmentNames[department] }))} /></div>
+              </details>
+            </div>
+          </nav>
+
+          <nav aria-label="Footer learning" className="min-w-0">
+            <h2 className={heading}>Learn</h2>
+            <div className="mt-3"><FooterLinks links={learnLinks} /></div>
+          </nav>
+
+          <nav aria-label="Footer support" className="min-w-0">
+            <h2 className={heading}>Support</h2>
+            <div className="mt-3"><FooterLinks links={supportLinks} /></div>
+          </nav>
+
+          <div className="min-w-0">
+            <h2 className={heading}>Contact</h2>
+            <address className="mt-3 grid justify-items-start gap-0.5 text-sm text-ink not-italic">
+              <a href={`tel:${site.phoneIntl}`} className={link}><Phone aria-hidden="true" className="size-4 shrink-0 text-brand-strong" /> {site.phone}</a>
+              <a href={`mailto:${site.email}`} className={`${link} max-w-full`}><Mail aria-hidden="true" className="size-4 shrink-0 text-brand-strong" /> <span className="min-w-0 wrap-anywhere">{site.email}</span></a>
+              <p className="flex items-start gap-2 pt-1 leading-relaxed"><MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-brand-strong" /> {site.address.street}, {site.address.city}</p>
             </address>
           </div>
-
-          <Column title="Shop" links={categories.slice(0, 7).map((c) => ({ href: `/shop?category=${c.slug}`, label: c.name }))} />
-          <Column title="Departments" links={departments.map((d) => ({ href: `/shop?department=${d}`, label: departmentNames[d] }))} />
-          <Column title="Makerbangla" links={company} />
-          <Column title="Help" links={help} />
         </div>
-      </div>
 
-      {/* Outlined wordmark sitting on the bottom bar */}
-      <p aria-hidden className="pointer-events-none -mb-[0.2em] text-center text-[clamp(3rem,13.5vw,12.5rem)] leading-none font-black tracking-tighter text-transparent select-none [-webkit-text-stroke:1px_rgb(255_255_255/0.14)] [mask-image:linear-gradient(to_bottom,black_30%,transparent)]">
-        makerbangla
-      </p>
-
-      <div className="relative border-t border-white/10 bg-black/20 backdrop-blur-sm">
-        <div className="container-x flex flex-col items-center gap-4 py-5 text-center text-[12.5px] text-white/65 md:flex-row md:justify-between md:text-left">
-          <p>© {year} <span className="font-semibold text-white">{site.domain}</span>. All rights reserved.</p>
-          <p className="flex items-center gap-4">
-            <Link href="/privacy" className="hover:text-tile-yellow">Privacy</Link>
-            <span aria-hidden className="size-1 rounded-full bg-white/25" />
-            <Link href="/terms" className="hover:text-tile-yellow">Terms</Link>
-          </p>
-          <p className="flex items-center gap-2.5">
-            <span>Built by</span>
-            <span className="relative inline-flex items-center gap-2 rounded-full bg-white/[0.07] py-1 pr-3.5 pl-2.5 ring-1 ring-white/15">
-              <span aria-hidden className="kandari-dot size-2 rounded-full bg-tile-yellow shadow-[0_0_12px_var(--color-tile-yellow)]" />
-              <span className="kandari text-[17px] tracking-tight">{site.builder}</span>
-            </span>
-            <a href="#top" aria-label="Back to top" className="ml-1 grid size-10 place-items-center rounded-full bg-tile-yellow text-tile-navy shadow-[0_10px_24px_-10px_var(--color-tile-yellow)] transition-transform hover:-translate-y-1"><ArrowUp className="size-4" /></a>
-          </p>
+        <div className="border-t border-ink/15 bg-tile-butter">
+          <div className={`${footerContent} flex flex-wrap items-center justify-between gap-x-5 gap-y-2 py-4 text-xs leading-relaxed text-ink`}>
+            <p>
+              © {year} {site.name}. All rights reserved.{" "}
+              <span className="whitespace-nowrap">
+                build by{" "}<strong className={styles.wordmark}>{site.builder.slice(0, -1)}<span>{site.builder.at(-1)}</span></strong>.
+              </span>
+            </p>
+            <nav aria-label="Footer legal" className="flex flex-wrap gap-x-3 sm:gap-x-4">
+              <Link href="/privacy" className={`${link} text-xs`}>Privacy Policy</Link>
+              <Link href="/terms" className={`${link} text-xs`}>Terms of Use</Link>
+              <a href="/sitemap.xml" className={`${link} text-xs`}>Sitemap</a>
+            </nav>
+          </div>
         </div>
       </div>
     </footer>

@@ -8,16 +8,15 @@ import { OfferBadge } from "@/components/product/offer-badge";
 import { ProductVisual } from "@/components/product/product-visual";
 import { Carousel } from "./carousel";
 import { Countdown } from "./countdown";
-import { Newsletter } from "./newsletter";
 
 export function Deals() {
   return (
-    <section aria-labelledby="deals-title" className="container-x reveal grid gap-5 py-10 sm:py-12 lg:grid-cols-[1fr_300px] lg:gap-6">
+    <section aria-labelledby="deals-title" className="container-x reveal py-10 sm:py-12">
       <div className="min-w-0">
         <h2 id="deals-title" className="section-title mb-5 flex items-center gap-4 after:mr-28 after:h-px after:flex-1 after:bg-line">
           Deals Of The Month
         </h2>
-        <Carousel label="Deals of the month" item="basis-full md:basis-1/2" headerArrows className="-mx-2">
+        <Carousel label="Deals of the month" item="basis-full md:basis-1/2 xl:basis-1/3" headerArrows className="-mx-2">
           {deals().map((p) => {
             const ref = toRef(p);
             const tone = categoryTone(p.category);
@@ -60,7 +59,6 @@ export function Deals() {
           })}
         </Carousel>
       </div>
-      <Newsletter />
     </section>
   );
 }

@@ -21,7 +21,7 @@ export async function subscribe(_: SubscribeState, form: FormData): Promise<Subs
   if (!newsletterHits.take(clientIp(await headers()))) return { ok: false, message: "Please try again in a few minutes." };
   if (email.length > 254 || !EMAIL.test(email)) return { ok: false, message: "Please enter a valid email address." };
 
-  const api = process.env.API_URL;
+  const api = process.env.API_URL ?? (process.env.NODE_ENV === "development" ? "http://127.0.0.1:4000" : undefined);
   if (!api) return { ok: false, message: "Newsletter sign-up opens soon — follow us on WhatsApp for updates." };
 
   try {

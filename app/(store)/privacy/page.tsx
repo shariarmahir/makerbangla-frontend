@@ -24,6 +24,7 @@ export default function PrivacyPage() {
             <ul>
               <li>Order details you send us by WhatsApp, phone or email: name, phone number, delivery address and the items you want.</li>
               <li>Account details you provide when you register, including your name, email address, engineering role and optional field. We store a salted password hash and use a session cookie to keep you signed in.</li>
+              <li>Engineering portfolio details you add, including your bio, skills, saved project copies, self-reported participation and portfolio activity.</li>
               <li>Your email address if you subscribe to our newsletter.</li>
               <li>Cart, wishlist and recently viewed items, stored in your own browser (local storage). This data stays on your device and is not sent to us.</li>
               <li>Basic server logs (such as IP address and browser type) kept by our hosting provider for security and reliability.</li>
@@ -37,7 +38,7 @@ export default function PrivacyPage() {
         },
         {
           heading: "Sharing",
-          body: <p>We share only what is necessary with service providers who help us run the business — for example courier companies (name, phone and address for delivery) and our hosting provider. They may use it only to provide that service.</p>,
+          body: <><p>We share only what is necessary with service providers who help us run the business — for example courier companies (name, phone and address for delivery) and our hosting provider. They may use it only to provide that service.</p><p>If you publish your engineering portfolio, people with its link can see your profile content, project snapshots, participation and activity. Your account email stays private.</p></>,
         },
         {
           heading: "Retention",

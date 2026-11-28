@@ -16,7 +16,7 @@ const failure = z.object({ ok: z.literal(false), error: z.string(), fields: z.re
 type ApiFailure = z.infer<typeof failure>;
 const unavailable: ApiFailure = { ok: false, error: "Account services are temporarily unavailable. Please try again." };
 
-async function request<T extends z.ZodType>(path: string, schema: T, options: { body?: object; token?: string; method?: "POST" } = {}) {
+export async function requestAccount<T extends z.ZodType>(path: string, schema: T, options: { body?: object; token?: string; method?: "POST" | "PATCH" | "DELETE" } = {}) {
   const api = process.env.API_URL ?? (process.env.NODE_ENV === "development" ? "http://127.0.0.1:4000" : undefined);
   if (!api) return unavailable;
   try {
@@ -45,7 +45,7 @@ async function request<T extends z.ZodType>(path: string, schema: T, options: { 
   }
 }
 
-async function currentToken() {
+export async function currentToken() {
   const token = (await cookies()).get(cookieName)?.value;
   return token && tokenFormat.test(token) ? token : undefined;
 }
@@ -53,12 +53,12 @@ async function currentToken() {
 export const getMember = cache(async (): Promise<MemberProfile | null> => {
   const token = await currentToken();
   if (!token) return null;
-  const result = await request("me", profileSchema, { token });
+  const result = await requestAccount("me", profileSchema, { token });
   return result.ok ? result.data : null;
 });
 
 export async function authenticateMember(mode: "sign-in" | "sign-up", body: object) {
-  const result = await request(mode, sessionSchema, { body });
+  const result = await requestAccount(mode, sessionSchema, { body });
   if (!result.ok) return { error: result.error, fields: result.fields };
   const cookieStore = await cookies();
   cookieStore.set(cookieName, result.data.token, { ...cookieOptions, expires: new Date(result.data.expiresAt) });
@@ -67,6 +67,6 @@ export async function authenticateMember(mode: "sign-in" | "sign-up", body: obje
 
 export async function endMemberSession() {
   const token = await currentToken();
-  if (token) await request("sign-out", z.null(), { method: "POST", token });
+  if (token) await requestAccount("sign-out", z.null(), { method: "POST", token });
   (await cookies()).set(cookieName, "", { ...cookieOptions, maxAge: 0 });
 }

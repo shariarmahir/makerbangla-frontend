@@ -1,18 +1,10 @@
-import { cacheTag } from "next/cache";
-import { readDb } from "@/lib/admin/db";
+import { activePromos } from "@/lib/active-promos";
 import { toOffer } from "@/lib/promos";
 import { PromoSlides } from "./promo-slides";
 
 /** Banners are managed in Dashboard → Promotions; saving there expires the "promos" tag so the home page updates. */
-async function activeOffers() {
-  "use cache";
-  cacheTag("promos");
-  const db = await readDb();
-  return db.promos.filter((p) => p.active).map(toOffer);
-}
-
 export async function PromoRotator() {
-  const offers = await activeOffers();
+  const offers = (await activePromos()).map(toOffer);
   if (!offers.length) return null;
   return (
     // Sits between the category rows on the same soft background, so it reads as a break in one flow.

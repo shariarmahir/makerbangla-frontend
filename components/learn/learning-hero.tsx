@@ -19,7 +19,7 @@ export function LearningHero({ title, description, image, primary, secondary }: 
         </div>
       </div>
       <div aria-hidden className="relative min-h-40 overflow-hidden border-t border-white/10 bg-tile-midnight sm:min-h-52 md:min-h-[22rem] md:border-t-0 md:border-l">
-        <Image src={image} alt="" fill sizes="(min-width: 1320px) 610px, (min-width: 768px) 48vw, 100vw" className="object-cover" />
+        <Image src={image} alt="" fill loading="eager" sizes="(min-width: 1320px) 610px, (min-width: 768px) 48vw, 100vw" className="object-cover" />
         <div className="absolute inset-0 bg-linear-to-b from-[#0d1933]/30 to-transparent md:bg-linear-to-r md:from-[#0d1933]/35" />
       </div>
     </header>
