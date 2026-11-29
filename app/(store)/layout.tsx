@@ -3,6 +3,7 @@ import { SiteFooter } from "@/components/layout/site-footer";
 import { ScrollRuler } from "@/components/layout/scroll-ruler";
 import { SiteHeader } from "@/components/layout/site-header";
 import { SmoothScroll } from "@/components/layout/smooth-scroll";
+import { SocialDock } from "@/components/layout/social-dock";
 import { TechBackdrop } from "@/components/layout/tech-backdrop";
 import { VisitBeacon } from "@/components/layout/visit-beacon";
 
@@ -22,6 +23,7 @@ export default function StoreLayout({ children }: LayoutProps<"/">) {
       <SmoothScroll />
       <ScrollRuler />
       <TechBackdrop />
+      <SocialDock />
     </>
   );
 }

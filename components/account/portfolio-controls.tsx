@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { Camera, Trash2 } from "lucide-react";
+import { MagicButton } from "@/components/ui/magic-button";
 import { startTransition, useActionState, useRef, useState, useSyncExternalStore, useTransition, type FormEvent } from "react";
 import { readProjectCircuit } from "@/components/circuit-forge/workbench-store";
-import { addPortfolioEvent, addPortfolioProject, changePortfolioStatus, removePortfolioEntry, savePortfolioProfile } from "@/lib/account/portfolio-actions";
+import { addPortfolioEvent, addPortfolioProject, changePortfolioStatus, removePortfolioEntry, removePortfolioPhoto, savePortfolioProfile, uploadPortfolioPhoto } from "@/lib/account/portfolio-actions";
 import { participationStatuses, statusLabels, type Portfolio, type PortfolioEntry, type PortfolioEvent, type PortfolioResult } from "@/lib/account/portfolio";
 import { engineeringPaths, type MemberProfile } from "@/lib/account/profile";
 import { encodeSharedProject } from "@/lib/learning-hub/project-sharing";
@@ -18,6 +20,36 @@ const label = "grid min-w-0 gap-1.5 text-sm font-bold text-ink";
 function Feedback({ result }: { result: PortfolioResult }) {
   if (result?.error) return <p role="alert" className="text-sm font-semibold text-sale">{result.error}</p>;
   return <p role="status" className={result?.message ? "text-sm font-semibold text-brand-strong" : "sr-only"}>{result?.message}</p>;
+}
+
+/** Owner-only portrait photo controls, pinned to the portrait card. Picking a file uploads it straight away. */
+export function PortfolioPhoto({ hasPhoto }: { hasPhoto: boolean }) {
+  const [uploaded, upload, uploading] = useActionState(uploadPortfolioPhoto, null);
+  const [removed, remove, removing] = useActionState(async () => removePortfolioPhoto(), null);
+  const form = useRef<HTMLFormElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const result = removing ? null : uploading ? null : (uploaded ?? removed);
+  return (
+    <div className="absolute top-4 right-4 z-20 flex flex-col items-end gap-2">
+      <div className="flex gap-2">
+        <form ref={form} action={upload}>
+          <input ref={input} type="file" name="photo" accept="image/png,image/jpeg,image/webp,image/avif" aria-label="Portrait photo" className="sr-only" tabIndex={-1} onChange={(e) => e.currentTarget.files?.length && form.current?.requestSubmit()} />
+          <MagicButton type="button" variant="light" size="sm" disabled={uploading || removing} onClick={() => input.current?.click()}>
+            <Camera className="size-4" /> {uploading ? "Uploading…" : hasPhoto ? "Change photo" : "Add photo"}
+          </MagicButton>
+        </form>
+        {hasPhoto && (
+          <form action={remove}>
+            <MagicButton type="submit" variant="light" size="sm" disabled={uploading || removing} aria-label="Remove photo">
+              <Trash2 className="size-4" />
+            </MagicButton>
+          </form>
+        )}
+      </div>
+      {result?.error && <p role="alert" className="max-w-56 rounded-lg bg-white/95 px-2.5 py-1.5 text-right text-[12px] font-semibold text-sale shadow">{result.error}</p>}
+      <p role="status" className="sr-only">{uploading ? "Uploading photo" : result?.message}</p>
+    </div>
+  );
 }
 
 export function PortfolioEditor({ member, portfolio }: { member: Pick<MemberProfile, "name" | "path" | "discipline">; portfolio: Pick<Portfolio, "headline" | "bio" | "skills" | "published"> }) {

@@ -17,10 +17,11 @@ export async function getPublicPortfolio(handle: string) {
   return result.ok ? result.data : null;
 }
 
-export async function updatePortfolio(path: string, method: "POST" | "PATCH" | "DELETE", message: string, body?: object) {
+export async function updatePortfolio(path: string, method: "POST" | "PATCH" | "DELETE", message: string, body?: object | FormData) {
   const token = await currentToken();
   if (!token) return { error: "Sign in to update your portfolio." };
-  const result = await requestAccount(path, z.null(), { body, method, token });
+  const payload = body instanceof FormData ? { form: body } : { body };
+  const result = await requestAccount(path, z.null(), { ...payload, method, token });
   if (!result.ok) return { error: result.error };
   refresh();
   return { message };

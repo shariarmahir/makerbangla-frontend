@@ -16,7 +16,7 @@ const failure = z.object({ ok: z.literal(false), error: z.string(), fields: z.re
 type ApiFailure = z.infer<typeof failure>;
 const unavailable: ApiFailure = { ok: false, error: "Account services are temporarily unavailable. Please try again." };
 
-export async function requestAccount<T extends z.ZodType>(path: string, schema: T, options: { body?: object; token?: string; method?: "POST" | "PATCH" | "DELETE" } = {}) {
+export async function requestAccount<T extends z.ZodType>(path: string, schema: T, options: { body?: object; form?: FormData; token?: string; method?: "POST" | "PATCH" | "DELETE" } = {}) {
   const api = process.env.API_URL ?? (process.env.NODE_ENV === "development" ? "http://127.0.0.1:4000" : undefined);
   if (!api) return unavailable;
   try {
@@ -24,14 +24,14 @@ export async function requestAccount<T extends z.ZodType>(path: string, schema: 
     if (secure && base.protocol !== "https:") return unavailable;
     const internalKey = process.env.INTERNAL_API_KEY;
     const response = await fetch(new URL(`/account/${path}`, base), {
-      method: options.method ?? (options.body ? "POST" : "GET"),
+      method: options.method ?? (options.body || options.form ? "POST" : "GET"),
       headers: {
         ...(options.body && { "Content-Type": "application/json" }),
         ...(options.token && { Authorization: `Bearer ${options.token}` }),
         ...(internalKey && { "X-Internal-Key": internalKey }),
-        ...(internalKey && options.body && { "X-Client-Ip": clientIp(await headers()) }),
+        ...(internalKey && (options.body || options.form) && { "X-Client-Ip": clientIp(await headers()) }),
       },
-      body: options.body && JSON.stringify(options.body),
+      body: options.form ?? (options.body && JSON.stringify(options.body)),
       cache: "no-store",
       redirect: "error",
       signal: AbortSignal.timeout(9500),

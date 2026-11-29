@@ -6,7 +6,9 @@ import { dataDir } from "@/lib/admin/db";
 export async function GET(_: Request, { params }: RouteContext<"/media/[file]">) {
   const { file } = await params;
   if (!/^[a-f0-9]{32}\.webp$/.test(file)) return new Response("Not found", { status: 404 });
-  const api = process.env.API_URL;
+  // Dashboard and member photos live in the backend. In development without API_URL, try the local backend first.
+  const strict = Boolean(process.env.API_URL);
+  const api = process.env.API_URL ?? (process.env.NODE_ENV === "development" ? "http://127.0.0.1:4000" : undefined);
   if (api) {
     try {
       const url = new URL(`/media/${file}`, api);
@@ -15,9 +17,9 @@ export async function GET(_: Request, { params }: RouteContext<"/media/[file]">)
       if (upstream.ok && upstream.headers.get("content-type") === "image/webp") {
         return new Response(upstream.body, { headers: { "Content-Type": "image/webp", "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" } });
       }
-      if (upstream.status !== 404) return new Response(null, { status: 503 });
+      if (strict && upstream.status !== 404) return new Response(null, { status: 503 });
     } catch {
-      return new Response(null, { status: 503 });
+      if (strict) return new Response(null, { status: 503 });
     }
   }
   try {

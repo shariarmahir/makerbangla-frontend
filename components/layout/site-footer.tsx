@@ -1,9 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronDown, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
+import { ChevronDown, Mail, MapPin, Phone } from "lucide-react";
 import { activePromos } from "@/lib/active-promos";
 import { categories, departmentNames, departments } from "@/lib/data/catalog";
-import { site, whatsappLink } from "@/lib/site";
+import { site } from "@/lib/site";
 import { bdt } from "@/lib/utils";
 import { FooterPromotions, type FooterPromotion } from "./footer-promotions";
 import styles from "./footer-motion.module.css";
@@ -96,9 +96,6 @@ export async function SiteFooter() {
               <Image src="/brand/logo.png" alt={site.name} width={416} height={144} sizes="168px" className="h-auto w-42 max-w-full object-contain [filter:drop-shadow(0_1px_0_var(--color-tile-midnight))_drop-shadow(1px_0_0_var(--color-tile-midnight))]" />
             </Link>
             <p className="mt-3 max-w-[33ch] text-sm leading-relaxed text-ink">Electronic components, project kits, and lab equipment for students and makers in Bangladesh.</p>
-            <a href={whatsappLink(`Hello ${site.name}!`)} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-tile-midnight px-4 text-sm font-bold text-white hover:bg-brand-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-strong">
-              <MessageCircle aria-hidden="true" className="size-4" /> WhatsApp
-            </a>
           </div>
 
           <nav aria-label="Footer shop" className="min-w-0">

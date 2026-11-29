@@ -57,6 +57,23 @@ export async function changePortfolioStatus(id: string, _: PortfolioResult, form
   return updatePortfolio(`portfolio/entries/${id}`, "PATCH", "Status updated.", { status: status.data });
 }
 
+const photoTypes = /^image\/(png|jpe?g|webp|avif)$/;
+
+/** Portrait photo: checked here, then re-encoded by the backend (4:5 WebP, metadata stripped). */
+export async function uploadPortfolioPhoto(_: PortfolioResult, form: FormData): Promise<PortfolioResult> {
+  const file = form.get("photo");
+  if (!(file instanceof File) || !file.size) return { error: "Choose a photo to upload." };
+  if (!photoTypes.test(file.type)) return { error: "Use a PNG, JPG, WebP or AVIF photo." };
+  if (file.size > 4 * 1024 * 1024) return { error: "Photos must be 4 MB or smaller." };
+  const upload = new FormData();
+  upload.set("file", file, "photo");
+  return updatePortfolio("portfolio/photo", "POST", "Photo updated.", upload);
+}
+
+export async function removePortfolioPhoto(): Promise<PortfolioResult> {
+  return updatePortfolio("portfolio/photo", "DELETE", "Photo removed.");
+}
+
 export async function removePortfolioEntry(id: string): Promise<PortfolioResult> {
   if (!uuid.safeParse(id).success) return { error: "Invalid portfolio entry." };
   return updatePortfolio(`portfolio/entries/${id}`, "DELETE", "Entry removed.");

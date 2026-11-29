@@ -17,7 +17,8 @@ const entry = z.object({ id: z.uuid(), kind, source: z.string(), title: z.string
 const activity = z.object({ entryId: z.uuid(), action: z.enum(["added", ...participationStatuses]), title: z.string(), kind, occurredAt: z.iso.datetime(), day });
 
 export const portfolioSchema = z.object({ handle: z.string().regex(handlePattern).nullable(), headline: z.string(), bio: z.string(),
-  skills: z.array(z.string()), published: z.boolean(), entries: z.array(entry), activity: z.array(activity), today: day });
+  skills: z.array(z.string()), published: z.boolean(),
+  photo: z.string().regex(/^\/media\/[a-f0-9]{32}\.webp$/).nullable().catch(null).default(null), entries: z.array(entry), activity: z.array(activity), today: day });
 export const publicPortfolioSchema = portfolioSchema.extend({ name: z.string(), path, discipline: z.string().nullable() });
 
 export type Portfolio = z.infer<typeof portfolioSchema>;

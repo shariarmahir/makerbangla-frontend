@@ -12,6 +12,8 @@ export const site = {
   email: "info.makerbangla@gmail.com",
   address: { street: "Adabor 10, Mohammadpur", city: "Dhaka", country: "BD" },
   builder: "MyTriX",
+  /** Official page URLs (https://…). Leave empty to hide that button in the side dock. */
+  social: { facebook: "" as string, instagram: "" as string },
 } as const;
 
 export const mainNav = [
