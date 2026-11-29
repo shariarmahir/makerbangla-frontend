@@ -18,23 +18,30 @@ function Glyph({ path, className }: { path: string; className?: string }) {
  */
 export function SocialDock() {
   const tabs = [
-    { label: "Facebook", href: site.social.facebook, icon: siFacebook.path },
-    { label: "Instagram", href: site.social.instagram, icon: siInstagram.path },
-  ].filter((t) => t.href);
-  const tab = "group/tab flex h-12 items-center gap-3 overflow-hidden rounded-r-2xl pr-3.5 pl-3 text-white shadow-[0_14px_30px_-14px_rgb(14_31_77/0.7)] transition-[width,background-color] duration-300 ease-out w-12 hover:w-36 focus-visible:w-36 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-strong print:hidden";
+    { label: "Facebook", href: site.social.facebook, icon: siFacebook.path, tone: "bg-tile-navy hover:bg-brand-strong" },
+    { label: "Instagram", href: site.social.instagram, icon: siInstagram.path, tone: "bg-brand hover:bg-tile-blue" },
+  ];
+  const tab = "group/tab flex h-12 w-12 items-center gap-3 overflow-hidden rounded-r-2xl pr-3.5 pl-3 text-white shadow-[0_14px_30px_-14px_rgb(14_31_77/0.7)] transition-[width,background-color] duration-300 ease-out hover:w-40 focus-visible:w-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-strong";
+  const label = "grid text-[13px] leading-tight font-bold whitespace-nowrap opacity-0 transition-opacity duration-200 group-hover/tab:opacity-100 group-focus-visible/tab:opacity-100";
 
   return (
     <>
-      {tabs.length > 0 && (
-        <nav aria-label="Makerbangla on social media" className="fixed top-1/2 left-0 z-40 hidden -translate-y-1/2 flex-col gap-2 md:flex print:hidden">
-          {tabs.map((t, i) => (
-            <a key={t.label} href={t.href} target="_blank" rel="noopener noreferrer" aria-label={`${site.name} on ${t.label}`} className={`${tab} ${i === 0 ? "bg-tile-navy hover:bg-brand-strong" : "bg-brand hover:bg-tile-blue"}`}>
+      <nav aria-label={`${site.name} on social media`} className="fixed top-1/2 left-0 z-40 hidden -translate-y-1/2 flex-col gap-2 md:flex print:hidden">
+        {tabs.map((t) =>
+          t.href ? (
+            <a key={t.label} href={t.href} target="_blank" rel="noopener noreferrer" aria-label={`${site.name} on ${t.label}`} className={`${tab} ${t.tone}`}>
               <Glyph path={t.icon} className="size-5 shrink-0" />
-              <span className="text-[13px] font-bold whitespace-nowrap opacity-0 transition-opacity duration-200 group-hover/tab:opacity-100 group-focus-visible/tab:opacity-100">{t.label}</span>
+              <span className={label}>{t.label}</span>
             </a>
-          ))}
-        </nav>
-      )}
+          ) : (
+            // No official page link yet (`site.social`): show the tab, but never link to a guessed URL.
+            <span key={t.label} tabIndex={0} role="img" aria-label={`${site.name} on ${t.label}: coming soon`} className={`${tab} ${t.tone} cursor-default`}>
+              <Glyph path={t.icon} className="size-5 shrink-0" />
+              <span className={label}>{t.label}<span className="text-[10.5px] font-semibold text-white/80">Coming soon</span></span>
+            </span>
+          ),
+        )}
+      </nav>
 
       <a
         href={whatsappLink(`Hello ${site.name}!`)}

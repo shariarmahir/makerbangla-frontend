@@ -13,22 +13,38 @@ import { CartButton, MobileMenu, WishlistLink } from "./header-actions";
 import { RecentlyViewed } from "./recently-viewed";
 import { LearningMenu } from "@/components/learn/navigation";
 import { getMember } from "@/lib/account/service";
+import { getPortfolio } from "@/lib/account/portfolio-service";
 
-function AccountEntry({ compact = false, signedIn = false }: { compact?: boolean; signedIn?: boolean }) {
+/** Round avatar holder: the member's portfolio photo once uploaded, else the user icon. */
+function Avatar({ photo, className, icon }: { photo?: string | null; className: string; icon: string }) {
+  return (
+    <span className={cn("relative grid shrink-0 place-items-center overflow-hidden rounded-full bg-tile-navy text-tile-yellow", photo && "ring-2 ring-tile-yellow", className)}>
+      {photo ? <Image src={photo} alt="" fill unoptimized sizes="40px" className="object-cover object-[50%_22%]" /> : <UserRound aria-hidden className={icon} strokeWidth={2.4} />}
+    </span>
+  );
+}
+
+function AccountEntry({ compact = false, signedIn = false, photo }: { compact?: boolean; signedIn?: boolean; photo?: string | null }) {
   const label = signedIn ? "My account" : "Sign in";
   if (compact) {
-    return <Link href="/account" aria-label={label} className="grid size-10 place-items-center rounded-full bg-tile-sky/60 text-tile-navy transition-colors hover:bg-tile-sky lg:hidden"><UserRound aria-hidden className="size-[19px]" strokeWidth={2} /></Link>;
+    return (
+      <Link href="/account" aria-label={label} className={cn("grid size-10 place-items-center rounded-full transition-colors lg:hidden", photo ? "" : "bg-tile-sky/60 text-tile-navy hover:bg-tile-sky")}>
+        {photo ? <Avatar photo={photo} className="size-10" icon="size-[19px]" /> : <UserRound aria-hidden className="size-[19px]" strokeWidth={2} />}
+      </Link>
+    );
   }
   return (
     <Link href="/account" className="group flex shrink-0 items-center gap-2 rounded-full py-1 pr-3.5 pl-1 text-[12px] font-extrabold text-tile-navy ring-1 ring-tile-sky transition-colors hover:bg-tile-sky/40">
-      <span className="grid size-7 place-items-center rounded-full bg-tile-navy text-tile-yellow"><UserRound aria-hidden className="size-3.5" strokeWidth={2.4} /></span>
+      <Avatar photo={photo} className="size-7" icon="size-3.5" />
       {label}
     </Link>
   );
 }
 
 async function MemberEntry({ compact = false }: { compact?: boolean }) {
-  return <AccountEntry compact={compact} signedIn={Boolean(await getMember())} />;
+  const member = await getMember();
+  const photo = member ? (await getPortfolio())?.photo : null;
+  return <AccountEntry compact={compact} signedIn={Boolean(member)} photo={photo} />;
 }
 
 /** Announcement bar messages, built from live catalog data (no invented sales or shipment figures). */

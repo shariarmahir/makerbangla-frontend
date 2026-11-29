@@ -12,7 +12,7 @@ export const site = {
   email: "info.makerbangla@gmail.com",
   address: { street: "Adabor 10, Mohammadpur", city: "Dhaka", country: "BD" },
   builder: "MyTriX",
-  /** Official page URLs (https://…). Leave empty to hide that button in the side dock. */
+  /** Official page URLs (https://…). While empty, the side-dock tab shows "Coming soon" and links nowhere. */
   social: { facebook: "" as string, instagram: "" as string },
 } as const;
 
