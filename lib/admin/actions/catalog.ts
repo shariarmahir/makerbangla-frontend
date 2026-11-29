@@ -78,7 +78,7 @@ export async function deleteProducts(input: { slugs: string[] }) {
   );
 }
 
-export async function setStock(input: { slug: string; stock: number }) {
+export async function setStock(input: { slug: string; stock: number; expectedStock?: number }) {
   if (hasBackend()) {
     const result = await teamMutation<null>(`/products/${encodeURIComponent(input.slug)}/stock`, input, "PATCH");
     if (result.ok) updateTag("catalog");

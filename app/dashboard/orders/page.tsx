@@ -5,7 +5,7 @@ import { Kpi, PageHeader } from "@/components/dashboard/ui";
 import { canAccess, requireUser } from "@/lib/admin/auth";
 import { hasBackend } from "@/lib/backend";
 import { orderWorkspace } from "@/lib/admin/action";
-import { DAY, dayKey, dueOf, paidOf, requestNow } from "@/lib/admin/metrics";
+import { DAY, dayKey, dueOf, knownCustomers, paidOf, requestNow } from "@/lib/admin/metrics";
 import { bdt } from "@/lib/utils";
 
 export const metadata = { title: "Orders" };
@@ -41,12 +41,14 @@ export default async function OrdersPage() {
       <OrdersManager
         isAdmin={user.role === "admin"}
         canEmail={hasBackend() && canAccess(user, "documents")}
+        canRefund={hasBackend() && user.role === "admin"}
         canAssignTasks={canAccess(user, "taskAssignment")}
         me={user.id}
         team={db.team}
         orders={db.orders}
         quotes={db.quotes}
         products={db.products}
+        customers={knownCustomers(db)}
       />
     </>
   );

@@ -13,7 +13,7 @@ const promos = [
 
 export function PromoBanners() {
   return (
-    <section aria-label="Offers" className="container-x reveal grid gap-3 py-10 sm:py-12 md:grid-cols-3 lg:gap-4">
+    <section aria-label="Offers" className="container-x reveal section-y grid gap-3 md:grid-cols-3 lg:gap-4">
       {promos.map((p) => {
         const external = p.href.startsWith("http");
         const content = (
@@ -24,18 +24,15 @@ export function PromoBanners() {
                 <div className="absolute inset-0 bg-linear-to-r from-ink via-ink/80 to-ink/20" />
               </>
             )}
-            <div className={cn("relative z-10 flex flex-col gap-4", p.tone === "sale" && "items-center text-center")}>
+            <div className={cn("relative z-10 flex flex-col gap-4", p.tone === "sale" ? "items-center text-center" : "items-start")}>
               <h3 className="leading-[1.05] font-extrabold tracking-tight">
                 <span className="block text-[clamp(1.35rem,2.3vw,1.75rem)] text-white">{p.lines[0]}</span>
                 <span className={cn("block text-[clamp(1.35rem,2.3vw,1.75rem)]", p.tone === "sale" ? "text-white" : "text-accent-yellow")}>{p.lines[1]}</span>
               </h3>
-              {p.tone === "sale" ? (
-                <MagicFace variant="accent" size="sm">{p.cta}</MagicFace>
-              ) : (
-                <span className="inline-flex items-center gap-1 text-[12px] font-bold tracking-wider text-white uppercase underline-offset-4 group-hover:underline">
-                  {p.cta} <ChevronRight className="size-3.5" />
-                </span>
-              )}
+              {/* Same CTA on all three banners: accent on the navy offer, light on the photo banners */}
+              <MagicFace variant={p.tone === "sale" ? "accent" : "light"} size="sm">
+                {p.cta} <ChevronRight className="size-4" />
+              </MagicFace>
             </div>
           </>
         );

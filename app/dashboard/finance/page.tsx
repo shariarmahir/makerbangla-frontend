@@ -61,15 +61,15 @@ export default async function FinancePage() {
       <PageHeader title="Finance" />
       <div className="space-y-5">
         <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-          <Kpi icon="circle-dollar-sign" label="Collected this month" value={bdt(cur.collected)} delta={delta(cur.collected, prev.collected)} tone="blue" />
+          <Kpi icon="circle-dollar-sign" label="Net collections this month" value={bdt(cur.collected)} delta={delta(cur.collected, prev.collected)} tone="blue" />
           <Kpi icon="wallet" label="Expenses this month" value={bdt(cur.expenses)} delta={delta(cur.expenses, prev.expenses)} tone="yellow" />
           <Kpi icon="hand-coins" label="Profit this month" value={bdt(cur.profit)} delta={prev.profit > 0 ? delta(cur.profit, prev.profit) : undefined} tone="navy" foot={cur.collected ? `${Math.round((cur.profit / cur.collected) * 100)}% margin` : undefined} />
           <Kpi icon="hand-coins" label="Receivable (due)" value={bdt(db.orders.reduce((n, o) => n + dueOf(o), 0))} tone="coral" foot={`${db.orders.filter((o) => dueOf(o) > 0).length} orders with balance`} />
         </div>
 
         <div className="grid gap-4 xl:grid-cols-[2fr_1fr]">
-          <Card title="Profit trend · 12 months" action={<Legend items={[{ name: "Collected", color: palette.blue }, { name: "Expenses", color: palette.coral }, { name: "Profit", color: palette.yellow }]} />}>
-            <LineChart labels={m.labels} series={[{ name: "Collected", color: palette.blue, values: m.collected }, { name: "Expenses", color: palette.coral, values: m.expenses }, { name: "Profit", color: palette.yellow, values: m.profit.map((p) => Math.max(0, p)) }]} format="compact" height={390} />
+          <Card title="Profit trend · 12 months" action={<Legend items={[{ name: "Net collections", color: palette.blue }, { name: "Expenses", color: palette.coral }, { name: "Profit", color: palette.yellow }]} />}>
+            <LineChart labels={m.labels} series={[{ name: "Net collections", color: palette.blue, values: m.collected }, { name: "Expenses", color: palette.coral, values: m.expenses }, { name: "Profit", color: palette.yellow, values: m.profit }]} format="compact" height={390} />
           </Card>
           <Card title="Where the money goes">
             <div className="flex flex-col items-center gap-4">

@@ -84,7 +84,7 @@ const slides: Slide[] = [
 export function SlideView({ s, first, heading: H = "h2" }: { s: Slide; first: boolean; heading?: "h1" | "h2" }) {
   const t = heroTones[s.tone];
   return (
-    <div className={cn("relative isolate grid h-full min-h-[460px] grid-rows-[auto_1fr_auto] overflow-hidden rounded-[26px] p-6 sm:min-h-[420px] sm:p-10 lg:aspect-[16/6.2] lg:min-h-0 lg:p-14 2xl:aspect-[16/5.2] 2xl:px-20", t.bg, t.fg)}>
+    <div className={cn("relative isolate grid h-full min-h-[460px] grid-rows-[auto_1fr_auto] overflow-hidden rounded-[26px] p-6 sm:min-h-[420px] sm:p-10 lg:h-[clamp(20rem,calc(100svh-27rem),31rem)] lg:min-h-0 lg:p-14 2xl:px-20 lg:[@media(max-height:820px)]:py-9", t.bg, t.fg)}>
       <span aria-hidden className="absolute -top-1/3 -left-1/4 -z-20 size-[70%] rounded-full bg-white/10 blur-3xl" />
       {/* Giant watermark word behind the product */}
       <p
@@ -95,7 +95,7 @@ export function SlideView({ s, first, heading: H = "h2" }: { s: Slide; first: bo
       </p>
 
       {/* Product with ground shadow */}
-      <div className="pointer-events-none absolute top-[56%] left-1/2 aspect-square w-[78%] max-w-[460px] -translate-x-1/2 -translate-y-1/2 sm:top-1/2 sm:left-[58%] sm:w-[44%] lg:left-[60%] lg:w-[34%]">
+      <div className="pointer-events-none absolute top-[56%] left-1/2 aspect-square w-[78%] max-w-[460px] -translate-x-1/2 -translate-y-1/2 sm:top-1/2 sm:left-[58%] sm:w-[44%] lg:left-[60%] lg:h-[88%] lg:w-auto">
         <span aria-hidden className="absolute bottom-[4%] left-1/2 h-[9%] w-[62%] -translate-x-1/2 rounded-[50%] bg-black/35 blur-xl" />
         <div className="relative size-full motion-safe:animate-float">
           <Image src={productVisual(s.product).src} alt={s.alt} fill sizes="(min-width:1024px) 560px, 90vw" quality={85} preload={first} className="cutout-shadow object-contain" />
@@ -124,7 +124,7 @@ export function SlideView({ s, first, heading: H = "h2" }: { s: Slide; first: bo
 
 export function Hero() {
   return (
-    <section data-ruler-label="Featured" aria-label="Featured" className="container-x pt-4 sm:pt-6">
+    <section data-ruler-label="Featured" aria-label="Featured" className="container-x section-y">
       <Carousel label="Featured products" item="basis-full" arrows="none" dots autoplay={6500}>
         {slides.map((s, i) => (
           <SlideView key={s.product} s={s} first={i === 0} />

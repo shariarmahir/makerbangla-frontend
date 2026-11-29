@@ -56,9 +56,9 @@ export default function HomePage() {
       <ComponentFinder />
       <Hero />
       <MakerStory />
-      <CampaignTiles />
-      <FeatureStrip />
       <Deals />
+      <FeatureStrip />
+      <CampaignTiles />
       <CategoryShowcase
         rows={[
           { slug: "sensors", image: "hc-sr04-ultrasonic-sensor" },
@@ -68,7 +68,7 @@ export default function HomePage() {
       <PromoRotator />
       <CategoryShowcase
         label="More categories"
-        className="pt-0 sm:pt-0"
+        flush
         rows={[
           { slug: "power", image: "lm2596-buck-converter" },
           { slug: "microcontrollers", image: "arduino-uno-r3" },
@@ -79,7 +79,8 @@ export default function HomePage() {
       <EduHub />
       <CategoryShowcase
         label="More to explore"
-        className="bg-white pt-0 sm:pt-0"
+        flush
+        className="bg-transparent"
         rows={[
           { slug: "test-measurement", image: "usb-logic-analyzer" },
           { slug: "prototyping", image: "breadboard-830" },

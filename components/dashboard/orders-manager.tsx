@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import { X } from "lucide-react";
-import { addOrderNote, addPayment, advanceOrders, approveOrders, assignOrders, cancelOrder, createQuote, deleteOrders, deleteQuote, setQuoteStatus, updateOrderTracking } from "@/lib/admin/actions/orders";
+import { addOrderNote, addPayment, advanceOrders, approveOrders, assignOrders, cancelOrder, createQuote, deleteOrders, deleteQuote, recordOrderRefund, setQuoteStatus, updateOrderTracking } from "@/lib/admin/actions/orders";
 import { mailto } from "@/lib/admin/pdf";
 import { couriers, orderStatuses, statusLabel, type DashOrder, type OrderStatus, type Quote } from "@/lib/admin/types";
 import { bdt, cn } from "@/lib/utils";
@@ -12,6 +12,7 @@ import { Btn, ConfirmButton, download, Field, input, Modal, textarea, toCsv, toa
 import { LinesEditor, type Line, type PickProduct } from "./lines-editor";
 import { addressOf as addr, emailDocument, invoicePdf, OrderDocumentPreview, paidOf as paid, type DocumentRequest } from "./order-docs";
 import { matchesOrder, OrderHistory, orderTimeline, ProductTracking, trackingDate } from "./order-tracking";
+import { OrderForm, type KnownCustomer } from "./order-form";
 import { TaskForm } from "./tasks-board";
 import { Avatar, Card, Empty, Pill } from "./ui";
 
@@ -53,7 +54,7 @@ const age = (iso: string, now: number | null) => {
 
 const canDeleteOrder = (o: DashOrder) => !!o.sample || (o.status === "pending" && !o.payments.length);
 
-export function OrdersManager({ orders, quotes, products, team, isAdmin, canEmail, canAssignTasks, me }: { orders: DashOrder[]; quotes: Quote[]; products: PickProduct[]; team: Member[]; isAdmin: boolean; canEmail: boolean; canAssignTasks: boolean; me: string }) {
+export function OrdersManager({ orders, quotes, products, customers, team, isAdmin, canEmail, canRefund, canAssignTasks, me }: { orders: DashOrder[]; quotes: Quote[]; products: PickProduct[]; customers: KnownCustomer[]; team: Member[]; isAdmin: boolean; canEmail: boolean; canRefund: boolean; canAssignTasks: boolean; me: string }) {
   const params = useSearchParams();
   const start = params.get("tab");
   const [tab, setTab] = useState<"board" | "list" | "history" | "products" | "quotes">(start === "history" || start === "quotes" || start === "board" || start === "products" ? start : "list");
@@ -63,6 +64,7 @@ export function OrdersManager({ orders, quotes, products, team, isAdmin, canEmai
   const [ship, setShip] = useState<string[] | null>(null);
   const [reject, setReject] = useState<DashOrder | null>(null);
   const [quoting, setQuoting] = useState(false);
+  const [creating, setCreating] = useState(params.get("new") === "1");
   const [task, setTask] = useState<DashOrder | null>(null);
   const [delivery, setDelivery] = useState<DashOrder | null>(null);
   const [preview, setPreview] = useState<DocumentRequest | null>(null);
@@ -113,6 +115,7 @@ export function OrdersManager({ orders, quotes, products, team, isAdmin, canEmai
               <Btn tone={mine ? "primary" : "ghost"} aria-pressed={mine} onClick={() => setMine((m) => !m)}><Icon name="user-check" className="size-4" /> Mine</Btn>
             )}
             {tab === "board" && <Btn onClick={exportCsv}>Export order list</Btn>}
+            <Btn tone="primary" onClick={() => setCreating(true)}>New order</Btn>
           </>
         )}
         {tab === "quotes" && <Btn tone="primary" className="ml-auto" onClick={() => setQuoting(true)}><Icon name="plus" className="size-4" /> New quotation</Btn>}
@@ -131,7 +134,7 @@ export function OrdersManager({ orders, quotes, products, team, isAdmin, canEmai
       )}
 
       <Modal open={!!detail && !ship && !reject && !task && !delivery && !preview} onOpenChange={(o) => !o && setOpen(null)} title={detail ? `Order ${detail.id}` : ""} wide>
-        {detail && <OrderDetail key={detail.id} o={detail} others={orders.filter((x) => x.customer.phone === detail.customer.phone && x.id !== detail.id)} act={act} exec={exec} team={team} products={products} onReject={() => setReject(detail)} onTask={canAssignTasks ? () => setTask(detail) : undefined} onDeleted={() => setOpen(null)} />}
+        {detail && <OrderDetail key={detail.id} o={detail} others={orders.filter((x) => x.customer.phone === detail.customer.phone && x.id !== detail.id)} act={act} exec={exec} team={team} products={products} canRefund={canRefund} onReject={() => setReject(detail)} onTask={canAssignTasks ? () => setTask(detail) : undefined} onDeleted={() => setOpen(null)} />}
       </Modal>
       <Modal open={!!ship} onOpenChange={(o) => !o && setShip(null)} title={ship && ship.length > 1 ? `Ship ${ship.length} orders` : "Hand over to courier"}>
         {ship && <ShipForm ids={ship} exec={exec} pending={pending} onDone={() => setShip(null)} />}
@@ -148,6 +151,9 @@ export function OrdersManager({ orders, quotes, products, team, isAdmin, canEmai
       <OrderDocumentPreview document={preview} onClose={() => setPreview(null)} />
       <Modal open={quoting} onOpenChange={setQuoting} title="New quotation" wide>
         <NewQuote products={products} exec={exec} pending={pending} onDone={() => setQuoting(false)} />
+      </Modal>
+      <Modal open={creating} onOpenChange={setCreating} title="New order" wide>
+        {creating && <OrderForm mode="order" products={products} customers={customers} onDone={() => setCreating(false)} />}
       </Modal>
     </div>
   );
@@ -332,7 +338,24 @@ function OrderList({ orders, act, exec, team, onShip, initial }: { orders: DashO
       {shown.length === 0 ? (
         <Empty>No orders match.</Empty>
       ) : (
-        <div className="-mx-5 overflow-x-auto px-5">
+        <>
+        <ul className="space-y-2 xl:hidden">
+          {rows.map((o) => (
+            <li key={o.id} className="rounded-xl border border-line p-3">
+              <div className="flex items-start gap-2.5">
+                <input type="checkbox" aria-label={`Select ${o.id}`} checked={picked.includes(o.id)} onChange={() => setPicked((list) => list.includes(o.id) ? list.filter((id) => id !== o.id) : [...list, o.id])} className="mt-1 size-4 shrink-0 accent-[var(--color-tile-navy)]" />
+                <div className="min-w-0 flex-1">
+                  <button type="button" onClick={() => act.open(o.id)} className="text-left text-sm font-bold text-tile-navy hover:underline">{o.id}</button>
+                  <p className="break-words text-xs text-subtle">{o.customer.name} · {date(o.createdAt, true)}</p>
+                </div>
+                <Pill tone={o.status}>{statusLabel[o.status]}</Pill>
+              </div>
+              <p className="mt-2 break-words text-xs text-subtle">{plural(o.lines.reduce((sum, line) => sum + line.qty, 0), "item")} · {bdt(o.total)}{o.courier?.tracking ? ` · ${o.courier.tracking}` : ""}</p>
+              <div className="mt-2"><OrderRowActions order={o} actions={act} /></div>
+            </li>
+          ))}
+        </ul>
+        <div className="-mx-5 hidden overflow-x-auto px-5 xl:block">
           <table className="w-full min-w-[920px] text-left text-[12.5px]">
             <thead>
               <tr className="border-b border-line text-[11px] font-black tracking-wide text-subtle uppercase [&>th]:px-2 [&>th]:pb-2.5">
@@ -343,7 +366,6 @@ function OrderList({ orders, act, exec, team, onShip, initial }: { orders: DashO
             <tbody>
               {rows.map((o) => {
                 const p = paid(o), pct = o.total ? Math.min(100, (p / o.total) * 100) : 0;
-                const step = nextStep(o);
                 const h = act.who(o.assignee);
                 return (
                   <tr key={o.id} className="border-b border-line/70 last:border-0 hover:bg-soft/50 [&>td]:px-2 [&>td]:py-3">
@@ -359,15 +381,7 @@ function OrderList({ orders, act, exec, team, onShip, initial }: { orders: DashO
                     <td><Pill tone={o.status}>{statusLabel[o.status]}</Pill></td>
                     <td>{h ? <span className="flex items-center gap-1.5 font-bold text-ink"><Avatar name={h.name} photo={h.photo} size={24} /><span className="max-w-24 truncate">{h.name.split(" ")[0]}</span></span> : <span className="text-subtle">—</span>}</td>
                     <td className="text-right">
-                      <span className="inline-flex gap-1">
-                        {o.status === "pending" && act.isAdmin ? (
-                          <Btn size="sm" tone="primary" disabled={act.pending} onClick={() => act.approve([o.id])}><Icon name="check" className="size-3.5" /> Approve</Btn>
-                        ) : step && o.status !== "pending" ? (
-                          <Btn size="sm" tone={step.label === "Pack" ? "accent" : "primary"} disabled={act.pending} onClick={() => act.advance(o)}><Icon name={step.icon} className="size-3.5" /> {step.label}</Btn>
-                        ) : null}
-                        <Btn size="sm" tone="soft" onClick={() => act.open(o.id)} aria-label={`View order ${o.id}`}>View</Btn>
-                        {o.status !== "pending" && <Btn size="sm" onClick={() => invoicePdf(o)} aria-label={`Download invoice for ${o.id}`}>PDF</Btn>}
-                      </span>
+                      <OrderRowActions order={o} actions={act} />
                     </td>
                   </tr>
                 );
@@ -375,6 +389,7 @@ function OrderList({ orders, act, exec, team, onShip, initial }: { orders: DashO
             </tbody>
           </table>
         </div>
+        </>
       )}
       {pages > 1 && (
         <nav aria-label="Pages" className="mt-4 flex items-center gap-1.5 text-[12.5px] font-bold text-subtle">
@@ -384,6 +399,18 @@ function OrderList({ orders, act, exec, team, onShip, initial }: { orders: DashO
         </nav>
       )}
     </Card>
+  );
+}
+
+function OrderRowActions({ order, actions }: { order: DashOrder; actions: Actions }) {
+  const step = nextStep(order);
+  return (
+    <span className="inline-flex flex-wrap gap-1">
+      <Btn size="sm" tone="soft" onClick={() => actions.open(order.id)} aria-label={`View order ${order.id}`}>View</Btn>
+      {order.status !== "pending" && <Btn size="sm" onClick={() => invoicePdf(order)} aria-label={`Download invoice for ${order.id}`}>PDF</Btn>}
+      {order.status === "pending" && actions.isAdmin && <Btn size="sm" tone="primary" disabled={actions.pending} onClick={() => actions.approve([order.id])}>Approve</Btn>}
+      {step && <Btn size="sm" tone="primary" disabled={actions.pending} onClick={() => actions.advance(order)}>{step.label}</Btn>}
+    </span>
   );
 }
 
@@ -439,7 +466,8 @@ function RejectForm({ o, exec, pending, onDone }: { o: DashOrder; exec: Exec; pe
       className="space-y-4"
       onSubmit={async (e) => {
         e.preventDefault();
-        const r = await exec(() => cancelOrder({ id: o.id, reason }), o.status === "pending" ? "Order rejected" : "Order cancelled");
+        const returned = new FormData(e.currentTarget).has("returned");
+        const r = await exec(() => cancelOrder({ id: o.id, reason, returned }), o.status === "pending" ? "Order rejected" : "Order cancelled");
         if (r.ok) onDone();
       }}
     >
@@ -449,6 +477,9 @@ function RejectForm({ o, exec, pending, onDone }: { o: DashOrder; exec: Exec; pe
         ))}
       </div>
       <Field label="Reason"><textarea value={reason} onChange={(e) => setReason(e.target.value)} required minLength={2} maxLength={200} className={textarea} /></Field>
+      {o.status === "shipped" && <label className="flex items-center gap-2 text-sm font-semibold text-ink">
+        <input type="checkbox" name="returned" required /> The courier returned the parcel and its items are back in stock.
+      </label>}
       <div className="flex justify-end gap-2">
         <Btn onClick={onDone}>Keep order</Btn>
         <Btn type="submit" tone="danger" disabled={pending || reason.trim().length < 2}><Icon name="ban" className="size-4" /> {o.status === "pending" ? "Reject order" : "Cancel order"}</Btn>
@@ -457,8 +488,47 @@ function RejectForm({ o, exec, pending, onDone }: { o: DashOrder; exec: Exec; pe
   );
 }
 
-function OrderDetail({ o, others, act, exec, team, products, onReject, onTask, onDeleted }: { o: DashOrder; others: DashOrder[]; act: Actions; exec: Exec; team: Member[]; products: PickProduct[]; onReject: () => void; onTask?: () => void; onDeleted: () => void }) {
+function RefundForm({ order, maximum, pending, exec }: { order: DashOrder; maximum: number; pending: boolean; exec: Exec }) {
+  const retry = useRef<{ key: string; payload: string } | null>(null);
+  return (
+    <details className="mt-3 rounded-xl border border-line bg-white px-3 py-2">
+      <summary className="cursor-pointer py-1 text-sm font-bold text-brand-strong">Record a refund</summary>
+      <form className="grid gap-3 pt-3" onSubmit={async (event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const data = new FormData(form);
+        const refund = {
+          amount: Number(data.get("amount")),
+          method: String(data.get("method") ?? "").trim(),
+          reference: String(data.get("reference") ?? "").trim(),
+          reason: String(data.get("reason") ?? "").trim(),
+        };
+        const payload = JSON.stringify(refund);
+        const attempt = retry.current?.payload === payload ? retry.current : { key: crypto.randomUUID(), payload };
+        retry.current = attempt;
+        const id = attempt.key;
+        const result = await exec(() => recordOrderRefund(order.id, { ...refund, id }), "Refund recorded");
+        if (result.ok) {
+          retry.current = null;
+          form.reset();
+        }
+      }}>
+        <p className="text-sm text-subtle">Use this after sending the refund to the customer. Up to {bdt(maximum)} is available.</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Refund amount"><input name="amount" type="number" min={1} max={maximum} step={1} required className={input} /></Field>
+          <Field label="Payment method"><input name="method" placeholder="e.g. Cash or bKash" maxLength={40} required className={input} /></Field>
+        </div>
+        <Field label="Transaction or voucher reference"><input name="reference" minLength={2} maxLength={80} required className={input} /></Field>
+        <Field label="Reason"><textarea name="reason" minLength={2} maxLength={200} required className={textarea} /></Field>
+        <Btn type="submit" tone="primary" disabled={pending}>Record refund</Btn>
+      </form>
+    </details>
+  );
+}
+
+function OrderDetail({ o, others, act, exec, team, products, canRefund, onReject, onTask, onDeleted }: { o: DashOrder; others: DashOrder[]; act: Actions; exec: Exec; team: Member[]; products: PickProduct[]; canRefund: boolean; onReject: () => void; onTask?: () => void; onDeleted: () => void }) {
   const p = paid(o), due = o.status === "cancelled" ? 0 : Math.max(0, o.total - p);
+  const refunded = (o.refunds ?? []).reduce((total, refund) => total + refund.amount, 0);
   const step = nextStep(o);
   const at = (s: OrderStatus) => o.history.findLast((h) => h.status === s);
   const stages = o.delivery.id === "pickup" ? flow.filter((status) => status !== "shipped") : flow;
@@ -488,7 +558,7 @@ function OrderDetail({ o, others, act, exec, team, products, onReject, onTask, o
         <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-tile-navy p-3 text-white">
           <span className="px-1 text-[12.5px] font-bold text-white/80">{o.status === "pending" ? (act.isAdmin ? "New order — approve to start packing." : "Waiting for the owner's approval.") : `Next: ${step?.label}`}</span>
           <span className="ml-auto flex gap-2">
-            {act.isAdmin && <Btn size="sm" tone="danger" className="bg-white/10 text-white hover:bg-tile-coral" onClick={onReject}>{o.status === "pending" ? "Reject" : "Cancel"}</Btn>}
+            {act.isAdmin && p <= refunded && <Btn size="sm" tone="danger" className="bg-white/10 text-white hover:bg-tile-coral" onClick={onReject}>{o.status === "pending" ? "Reject" : o.status === "shipped" ? "Record return" : "Cancel"}</Btn>}
             {o.status === "pending" ? act.isAdmin && <Btn size="sm" tone="accent" disabled={act.pending} onClick={() => act.approve([o.id])}>Approve</Btn> : step && <Btn size="sm" tone="accent" disabled={act.pending} onClick={() => act.advance(o)}>{step.label}</Btn>}
           </span>
         </div>
@@ -558,7 +628,7 @@ function OrderDetail({ o, others, act, exec, team, products, onReject, onTask, o
       </ul>
 
       <div className="rounded-2xl bg-tile-sky/40 p-4">
-        <p className="text-[12.5px] font-bold text-tile-navy">Paid <b className="tabular-nums">{bdt(p)}</b> · Due <b className="tabular-nums">{bdt(due)}</b></p>
+        <p className="text-[12.5px] font-bold text-tile-navy">Paid <b className="tabular-nums">{bdt(p)}</b> · Due <b className="tabular-nums">{bdt(due)}</b>{refunded > 0 && <> · Refunded <b className="tabular-nums">{bdt(refunded)}</b></>}</p>
         {o.payments.length > 0 && (
           <ul className="mt-3 space-y-1.5">
             {o.payments.map((x, i) => (
@@ -570,6 +640,13 @@ function OrderDetail({ o, others, act, exec, team, products, onReject, onTask, o
             ))}
           </ul>
         )}
+        {o.refunds?.length ? <ul aria-label="Recorded refunds" className="mt-3 space-y-2">
+          {o.refunds.map((refund) => <li key={refund.id} className="rounded-xl bg-white px-3 py-2 text-xs text-ink">
+            <strong>Refunded {bdt(refund.amount)}</strong> · {refund.method} · {date(refund.at, true)}
+            <span className="mt-1 block text-subtle">{refund.reference} · {refund.reason} · {refund.by}</span>
+          </li>)}
+        </ul> : null}
+        {canRefund && !o.sample && p > refunded && <RefundForm order={o} maximum={p - refunded} pending={act.pending} exec={exec} />}
         {due > 0 && o.status !== "pending" && (
           <form
             className="mt-3 flex flex-wrap gap-2"

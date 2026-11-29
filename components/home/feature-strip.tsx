@@ -34,7 +34,7 @@ export function FeatureStrip() {
   }, [active]);
 
   return (
-    <section aria-label="Why Makerbangla" className="mt-8 bg-tile-yellow text-tile-navy sm:mt-10">
+    <section aria-label="Why Makerbangla" className="bg-tile-yellow text-tile-navy">
       <ul className="container-x reveal grid grid-cols-2 gap-x-4 gap-y-6 py-7 sm:py-8 lg:grid-cols-4 lg:divide-x lg:divide-tile-navy/15">
         {items.map(({ Icon, title, text }, i) => (
           <li

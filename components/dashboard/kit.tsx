@@ -122,7 +122,7 @@ export function Modal({ open, onOpenChange, title, children, wide }: { open: boo
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-[60] bg-tile-midnight/40 backdrop-blur-[2px] transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0" />
+        <Dialog.Backdrop className="fixed inset-0 z-[60] bg-tile-midnight/35 motion-safe:transition-opacity motion-safe:duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0" />
         <Dialog.Popup
           className={cn(
             "fixed top-1/2 left-1/2 z-[61] max-h-[min(88dvh,820px)] w-[min(94vw,520px)] -translate-1/2 overflow-y-auto rounded-[22px] bg-white p-5 shadow-2xl transition-[opacity,scale] duration-200 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 sm:p-6",

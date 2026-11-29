@@ -1,85 +1,101 @@
-import { ArrowUpRight, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
+import { Caveat, Instrument_Serif } from "next/font/google";
+import { ArrowRight, ArrowUpRight, Mail, MessageSquare, Phone } from "lucide-react";
 import { MagicAnchor, MagicLink } from "@/components/ui/magic-button";
-import { site, whatsappLink } from "@/lib/site";
+import { site } from "@/lib/site";
+import { cn } from "@/lib/utils";
 
-const address = `${site.address.street}, ${site.address.city}`;
+/* Only this section uses them, so they load with it (self-hosted by next/font; no preload). */
+const hand = Caveat({ subsets: ["latin"], weight: ["600"], display: "swap", preload: false });
+const serif = Instrument_Serif({ subsets: ["latin"], weight: "400", style: "italic", display: "swap", preload: false });
 
-const steps = [
-  { title: "Share your list", text: "A lab sheet, a BOM or just a photo — by call, WhatsApp or message." },
-  { title: "We match & quote", text: "Exact parts from the catalogue, and one quote for a club or a whole batch." },
-  { title: "Pickup or delivery", text: `Delivered in Dhaka, couriered to any district, or ready at ${site.address.street}.` },
-];
+/** Hand-drawn arrow; `flip` mirrors it so it points down-left. */
+function Scribble({ flip, className }: { flip?: boolean; className?: string }) {
+  return (
+    <svg viewBox="0 0 80 56" fill="none" aria-hidden className={cn("contact-scribble h-10 w-14 sm:h-12 sm:w-[4.5rem]", flip && "-scale-x-100", className)}>
+      <path d="M6 6c4 22 20 38 54 40" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" pathLength={1} />
+      <path d="M50 37l11 9-13 5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" pathLength={1} />
+    </svg>
+  );
+}
 
-const channels = [
-  { icon: Phone, label: "Call us", value: site.phone, href: `tel:${site.phoneIntl}`, tile: "bg-tile-yellow text-tile-navy" },
-  { icon: MessageCircle, label: "WhatsApp", value: "Send your parts list", href: whatsappLink("Hi Makerbangla, I need parts for my lab/project:"), tile: "bg-tile-blue text-white", external: true },
-  { icon: Mail, label: "Email", value: site.email, href: `mailto:${site.email}`, tile: "bg-white text-tile-navy" },
-  { icon: MapPin, label: "Visit the store", value: address, href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${address}, Bangladesh`)}`, tile: "bg-tile-sky text-tile-navy", external: true },
-];
+const options = [
+  { kind: "link", href: "/contact", label: "Send a message", icon: MessageSquare, variant: "accent", rainbow: true },
+  { kind: "anchor", href: `mailto:${site.email}`, label: site.email, short: "Email us", icon: Mail, variant: "light", rainbow: false },
+  { kind: "anchor", href: `tel:${site.phoneIntl}`, label: `Call ${site.phone}`, icon: Phone, variant: "light", rainbow: false },
+] as const;
 
 export function ContactCta() {
   return (
-    <section data-ruler-label="Contact" aria-labelledby="contact-cta-title" className="bg-soft py-12 sm:py-16">
+    <section data-ruler-label="Contact" aria-labelledby="contact-cta-title" className="section-y bg-soft/60">
       <div className="container-x">
-        <div className="reveal relative isolate grid grid-cols-[minmax(0,1fr)] gap-10 overflow-hidden rounded-[32px] bg-[radial-gradient(ellipse_at_85%_0%,color-mix(in_srgb,var(--color-tile-blue)_70%,var(--color-tile-navy))_0%,var(--color-tile-navy)_45%,var(--color-tile-midnight)_100%)] p-6 text-white shadow-[0_40px_80px_-50px_rgb(14_31_77/0.9)] sm:p-10 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:items-center lg:gap-14 lg:p-14">
-          {/* Atmosphere: blueprint grid fading out, two soft glows */}
-          <span aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(to_right,rgb(255_255_255/0.06)_1px,transparent_1px),linear-gradient(to_bottom,rgb(255_255_255/0.06)_1px,transparent_1px)] bg-[size:48px_48px] [mask-image:radial-gradient(ellipse_at_30%_40%,black,transparent_75%)]" />
-          <span aria-hidden className="absolute -bottom-40 -left-24 -z-10 size-[26rem] rounded-full bg-tile-yellow/12 blur-3xl" />
-          <span aria-hidden className="absolute -top-32 right-[10%] -z-10 size-[22rem] rounded-full bg-tile-blue/35 blur-3xl" />
+        <div className="reveal grid grid-cols-[minmax(0,1fr)] overflow-hidden rounded-[32px] shadow-[0_40px_80px_-50px_rgb(14_31_77/0.8)] ring-1 ring-line/70 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+          {/* The note: IN — start now; OUT — waiting for the perfect moment */}
+          <figure className="relative flex flex-col justify-center bg-[color-mix(in_oklab,var(--color-tile-butter)_30%,white)] px-6 py-10 text-ink sm:px-12 sm:py-14 lg:px-14">
+            <span aria-hidden className="absolute inset-0 bg-[radial-gradient(rgb(14_31_77/0.05)_1px,transparent_1px)] bg-[size:18px_18px]" />
+            <div className="relative mx-auto w-full max-w-[30rem] text-[clamp(1.75rem,3.3vw,2.85rem)] leading-[1.08] font-extrabold tracking-[-0.035em]">
+              <div className={cn("flex items-end gap-1 text-brand", hand.className)}>
+                <span className="-rotate-6 text-[clamp(1.4rem,2.4vw,1.9rem)] leading-none font-semibold tracking-normal">IN</span>
+                <Scribble className="-mb-3 translate-y-2" />
+              </div>
+              <p className="text-center">
+                <mark className="contact-mark [--hl:var(--color-tile-sky)]">Starting</mark> now,
+                <br />
+                learning <em className={cn("font-normal tracking-normal", serif.className)}>as</em> <mark className="contact-mark [--hl:var(--color-tile-yellow)]">you go.</mark>
+              </p>
 
-          <div>
-            <h2 id="contact-cta-title" className="max-w-[17ch] text-[clamp(1.9rem,3.6vw,3.2rem)] leading-[1.02] font-black tracking-tight">
-              Need parts for your <span className="text-tile-yellow">lab or project?</span>
-            </h2>
-            <p className="mt-4 max-w-[48ch] text-[15px] leading-relaxed text-white/80 sm:text-[16px]">
-              Send us your lab sheet or parts list. We match every part, quote kits for your whole batch, and deliver — or keep it ready for pickup.
-            </p>
-
-            {/* How it works */}
-            <ol className="mt-8 grid gap-4 sm:grid-cols-3 sm:gap-3">
-              {steps.map((s, i) => (
-                <li key={s.title} className="relative rounded-[18px] bg-white/[0.07] p-4 ring-1 ring-white/12 backdrop-blur-sm">
-                  <span className="grid size-8 place-items-center rounded-full bg-tile-yellow text-[13px] font-black text-tile-navy tabular-nums">{i + 1}</span>
-                  <b className="mt-3 block text-[15px] font-extrabold">{s.title}</b>
-                  <span className="mt-1 block text-[13px] leading-snug text-white/70">{s.text}</span>
-                </li>
-              ))}
-            </ol>
-
-            <div className="mt-8 flex flex-wrap gap-3">
-              <MagicAnchor href={`tel:${site.phoneIntl}`} variant="accent" size="lg" rainbow>
-                <Phone className="size-4" /> Call {site.phone}
-              </MagicAnchor>
-              <MagicLink href="/contact" variant="light" size="lg">
-                <Mail className="size-4" /> Send a message
-              </MagicLink>
+              <div className={cn("mt-6 flex items-end justify-end gap-1 text-tile-navy/70 sm:mt-8", hand.className)}>
+                <Scribble flip className="-mb-1 rotate-[-12deg]" />
+                <span className="rotate-6 text-[clamp(1.4rem,2.4vw,1.9rem)] leading-none font-semibold tracking-normal">OUT</span>
+              </div>
+              <p className="text-center text-ink/45">
+                <mark className="contact-mark [--hl:var(--color-line)]">Waiting</mark> for <em className={cn("font-normal tracking-normal", serif.className)}>the</em> perfect
+                <br />
+                moment <mark className="contact-mark [--hl:var(--color-line)]">to start.</mark>
+              </p>
+              <figcaption className={cn("mt-3 text-right text-[clamp(1.15rem,1.8vw,1.45rem)] leading-none font-semibold tracking-normal text-tile-navy/70", hand.className)}>
+                <span className="inline-block -rotate-3">(it never comes, lol)</span>
+              </figcaption>
             </div>
-          </div>
+          </figure>
 
-          {/* Contact card: every way to reach the store */}
-          <div className="rounded-[26px] bg-white/[0.08] p-2 ring-1 ring-white/15 backdrop-blur-md">
-            <ul className="grid grid-cols-[minmax(0,1fr)] gap-1">
-              {channels.map(({ icon: Icon, label, value, href, tile, external }) => (
-                <li key={label}>
-                  <a
-                    href={href}
-                    {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-                    className="group/ch flex items-center gap-4 rounded-[20px] p-3 transition-colors hover:bg-white/10 focus-visible:bg-white/10 focus-visible:outline-2 focus-visible:outline-tile-yellow sm:p-4"
-                  >
-                    <span className={`grid size-12 shrink-0 place-items-center rounded-2xl shadow-[0_10px_20px_-10px_rgb(0_0_0/0.6)] ${tile}`}>
-                      <Icon className="size-5" strokeWidth={2.2} />
+          {/* Three ways to reach us */}
+          <div className="relative isolate flex flex-col justify-center gap-7 overflow-hidden bg-[linear-gradient(160deg,color-mix(in_srgb,var(--color-tile-blue)_38%,var(--color-tile-navy))_0%,var(--color-tile-navy)_45%,var(--color-tile-midnight)_100%)] px-6 py-10 text-white sm:px-10 sm:py-12 xl:px-11">
+            {/* Soft light from the top-right, fine rings, a warm glow low down and a hairline inner edge */}
+            <span aria-hidden className="absolute -top-28 -right-24 -z-10 size-80 rounded-full bg-tile-blue/45 blur-3xl" />
+            <span aria-hidden className="absolute inset-0 -z-10 bg-[repeating-radial-gradient(circle_at_100%_0%,rgb(255_255_255/0.06)_0_1px,transparent_1px_34px)] [mask-image:radial-gradient(circle_at_100%_0%,black,transparent_70%)]" />
+            <span aria-hidden className="absolute -bottom-28 -left-16 -z-10 size-64 rounded-full bg-tile-yellow/12 blur-3xl" />
+            <span aria-hidden className="pointer-events-none absolute inset-0 rounded-[inherit] ring-1 ring-white/10 ring-inset" />
+            <div>
+              <h2 id="contact-cta-title" className="text-[clamp(1.7rem,2.5vw,2.25rem)] leading-[1.05] font-black tracking-tight text-balance">
+                Need parts for your <span className="text-tile-yellow">lab or project?</span>
+              </h2>
+              <p className="mt-3 max-w-[36ch] text-[15px] leading-relaxed text-white/75">Start now — send us your parts list and we&apos;ll match every part.</p>
+            </div>
+
+            <ul className="grid grid-cols-[minmax(0,1fr)] gap-3.5">
+              {options.map((o) => {
+                const { kind, href, label, icon: Icon, variant, rainbow } = o;
+                const short = "short" in o ? o.short : label;
+                const face = (
+                  <>
+                    <span className="flex min-w-0 items-center gap-3">
+                      <Icon className="size-5 shrink-0" />
+                      <span className="truncate"><span className="sm:hidden lg:inline xl:hidden">{short}</span><span className="hidden sm:inline lg:hidden xl:inline">{label}</span></span>
                     </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[12px] font-bold text-white/60">{label}</span>
-                      <span className="block truncate text-[15px] font-extrabold sm:text-[16px]">{value}</span>
-                    </span>
-                    <ArrowUpRight aria-hidden className="size-5 shrink-0 text-white/50 transition-[rotate,color] duration-300 group-hover/ch:rotate-45 group-hover/ch:text-tile-yellow" />
-                  </a>
-                </li>
-              ))}
+                    {kind === "link" ? <ArrowRight className="size-5 shrink-0" /> : <ArrowUpRight className="size-5 shrink-0" />}
+                  </>
+                );
+                const shared = { variant, rainbow, size: "lg", className: "block w-full", faceClassName: "w-full gap-4" } as const;
+                return (
+                  <li key={label}>
+                    {kind === "link" ? <MagicLink href={href} {...shared}>{face}</MagicLink> : <MagicAnchor href={href} {...shared}>{face}</MagicAnchor>}
+                  </li>
+                );
+              })}
             </ul>
-            <p className="mt-1 rounded-[20px] bg-tile-yellow/12 px-4 py-3 text-[13px] font-semibold text-tile-yellow">
-              Cash on delivery or pay at pickup · quotations for clubs and departments
+
+            <p className="border-t border-white/12 pt-5 text-[13px] font-semibold text-white/60">
+              {site.address.street}, {site.address.city} · cash on delivery or pay at pickup
             </p>
           </div>
         </div>

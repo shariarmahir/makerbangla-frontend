@@ -259,7 +259,7 @@
 
 @keyframes learning-topic-glow {
   from { box-shadow: 0 0 0 transparent; }
-  to { box-shadow: 0 0 12px color-mix(in srgb, var(--topic-glow) 58%, transparent); }
+  to { box-shadow: 0 0 14px color-mix(in srgb, var(--color-brand) 38%, transparent); }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -313,6 +313,18 @@ html.lenis body {
   --ruler-line: var(--color-tile-sky);
 }
 /* Always the whole page, 0–100, from just under the sticky header to the bottom. */
+/* Melt: the rail fades out over its first and last stretch instead of starting and ending on a hard edge. */
+.ruler [data-rail] {
+  --melt: linear-gradient(
+    to bottom,
+    rgb(0 0 0 / 0.12) calc(var(--ruler-top) - 2px),
+    black calc(var(--ruler-top) + 64px),
+    black calc(100% - 72px),
+    rgb(0 0 0 / 0.12) calc(100% - 8px)
+  );
+  -webkit-mask-image: var(--melt);
+  mask-image: var(--melt);
+}
 .ruler-track {
   position: absolute;
   inset-inline: 0;
@@ -450,10 +462,10 @@ html.lenis body {
 .ruler[data-map="true"] .ruler-guide {
   opacity: 1;
 }
-/* Section labels: rounded Nunito 800; colours follow the background under each label. */
+/* Section labels: Inter Black like the section titles; colours follow the background under each label. */
 .ruler-label {
-  /* Upcoming sections: muted navy (read ones turn brand blue, the current one strong blue). */
-  --ruler-label: color-mix(in oklab, var(--color-tile-navy) 52%, white);
+  /* Upcoming sections: soft navy (read ones turn brand blue, the current one strong blue). */
+  --ruler-label: color-mix(in oklab, var(--color-tile-navy) 68%, white);
   color: var(--ruler-label);
   transition: color 0.45s var(--ruler-ease), opacity 0.45s var(--ruler-ease);
 }
@@ -482,10 +494,10 @@ html.lenis body {
   left: 0;
   display: block;
   white-space: pre;
-  font-family: var(--font-nunito), var(--font-inter), system-ui, sans-serif;
+  font-family: var(--font-inter), system-ui, sans-serif;
   font-size: 32px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
+  font-weight: 900;
+  letter-spacing: -0.035em;
   line-height: 1;
   will-change: transform;
   transform: translate3d(-200px, -200px, 0);
@@ -502,51 +514,49 @@ html.lenis body {
   height: 36px;
   place-items: center;
   border-radius: 999px;
-  color: white;
+  /* One solid colour: strong blue on light bands, white over dark ones */
+  color: var(--color-brand-strong);
   cursor: pointer;
-  background:
-    radial-gradient(circle at 30% 25%, rgb(255 255 255 / 0.45), transparent 45%),
-    linear-gradient(135deg, var(--color-brand), var(--color-brand-strong));
-  box-shadow:
-    0 8px 18px -8px color-mix(in oklab, var(--color-brand-strong) 80%, transparent),
-    inset 0 0 0 1px rgb(255 255 255 / 0.35);
-  isolation: isolate;
-  transition: transform 0.3s var(--ruler-ease), box-shadow 0.3s var(--ruler-ease);
+  background: transparent;
+  transition: color 0.4s var(--ruler-ease);
 }
-/* Rotating aurora ring */
-.ruler-search::before {
-  content: "";
-  position: absolute;
-  inset: -3px;
-  z-index: -1;
-  border-radius: inherit;
-  background: conic-gradient(from 0deg, var(--color-brand), var(--color-tile-yellow), var(--color-brand-strong), var(--color-brand));
-  mask: radial-gradient(circle, transparent 62%, black 64%);
-  opacity: 0.9;
+.ruler[data-rail-tone="dark"] .ruler-search {
+  color: white;
 }
+.ruler-search-icon {
+  width: 26px;
+  height: 26px;
+  filter: drop-shadow(0 4px 6px color-mix(in oklab, var(--color-brand-strong) 30%, transparent));
+  transition: scale 0.3s var(--ruler-ease);
+}
+.ruler-search:hover .ruler-search-icon,
+.ruler-search:focus-visible .ruler-search-icon {
+  scale: 1.22;
+}
+/* Zoom pulse: a quick double beat, then rest */
 @media (prefers-reduced-motion: no-preference) {
-  .ruler-search::before {
-    animation: ruler-spin 4s linear infinite;
+  .ruler-search-icon {
+    animation: ruler-zoom 2.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+  .ruler-search:hover .ruler-search-icon {
+    animation-play-state: paused;
   }
 }
-@keyframes ruler-spin {
-  to {
-    rotate: 360deg;
+@keyframes ruler-zoom {
+  0%,
+  50%,
+  100% {
+    transform: scale(1);
   }
-}
-.ruler-search:hover {
-  transform: scale(1.08);
-  box-shadow:
-    0 10px 24px -8px color-mix(in oklab, var(--color-brand) 90%, transparent),
-    inset 0 0 0 1px rgb(255 255 255 / 0.5);
-}
-.ruler-search-spark {
-  position: absolute;
-  top: 5px;
-  right: 5px;
-  width: 9px;
-  height: 9px;
-  color: var(--color-tile-yellow);
+  62% {
+    transform: scale(1.22);
+  }
+  74% {
+    transform: scale(0.94);
+  }
+  86% {
+    transform: scale(1.08);
+  }
 }
 
 /* Hairline connector from each label to the rail, drawn on the map. */
@@ -576,10 +586,11 @@ html.lenis body {
   @media (prefers-reduced-motion: no-preference) {
     /* Each word rises, sharpens and fills in; --i staggers words left to right within a line. */
     .story-word {
-      --d: calc(var(--i, 0) * 0.5%);
+      /* Starts as a soft, readable ghost (visible on load under the hero), sharpens over the first third of the screen. */
+      --d: calc(var(--i, 0) * 0.6%);
       animation: story-word linear both;
       animation-timeline: view();
-      animation-range: cover calc(8% + var(--d)) cover calc(30% + var(--d));
+      animation-range: entry var(--d) cover calc(40% + var(--d));
     }
   }
 }
@@ -588,9 +599,114 @@ html.lenis body {
 }
 @keyframes story-word {
   from {
-    opacity: 0.12;
-    filter: blur(6px);
-    transform: translate3d(0, 0.32em, 0);
+    opacity: 0.38;
+    filter: blur(2.5px);
+    transform: translate3d(0, 0.22em, 0);
+  }
+}
+
+/* ── Landing rhythm: every home section pads the same, so any two neighbours sit 56 / 64 / 80 px apart ── */
+:root {
+  --section-y: 1.75rem;
+}
+@media (min-width: 640px) {
+  :root {
+    --section-y: 2rem;
+  }
+}
+@media (min-width: 1024px) {
+  :root {
+    --section-y: 2.5rem;
+  }
+}
+@utility section-y {
+  padding-block: var(--section-y);
+}
+@utility section-b {
+  padding-bottom: var(--section-y);
+}
+
+/* ── Arrow cue inside every magic button: a periodic pop-and-nudge, quicker on hover/focus ── */
+@media (prefers-reduced-motion: no-preference) {
+  [data-variant] :is(.lucide-arrow-right, .lucide-chevron-right) {
+    animation: btn-arrow 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+  [data-variant] .lucide-arrow-up-right {
+    animation: btn-arrow-up 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+  [data-variant]:is(:hover, :focus-visible) :is(.lucide-arrow-right, .lucide-chevron-right, .lucide-arrow-up-right),
+  .group:hover [data-variant] :is(.lucide-arrow-right, .lucide-chevron-right, .lucide-arrow-up-right) {
+    animation-duration: 0.9s;
+  }
+}
+@keyframes btn-arrow {
+  0%,
+  55%,
+  100% {
+    translate: 0 0;
+    scale: 1;
+  }
+  70% {
+    translate: 5px 0;
+    scale: 1.2;
+  }
+  85% {
+    translate: -1px 0;
+    scale: 0.96;
+  }
+}
+@keyframes btn-arrow-up {
+  0%,
+  55%,
+  100% {
+    translate: 0 0;
+    scale: 1;
+  }
+  70% {
+    translate: 3px -3px;
+    scale: 1.2;
+  }
+  85% {
+    translate: -1px 1px;
+    scale: 0.96;
+  }
+}
+
+/* ── Contact note (components/home/contact-cta.tsx): marker highlights and hand-drawn arrows, drawn in on scroll ── */
+.contact-mark {
+  color: inherit;
+  padding-inline: 0.06em;
+  border-radius: 0.28em 0.12em 0.32em 0.1em;
+  background: linear-gradient(100deg, transparent 0.6%, var(--hl) 1.6%, var(--hl) 97%, transparent 99%) no-repeat 0 72% / 100% 58%;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.contact-scribble path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .contact-mark {
+      animation: contact-mark linear both;
+      animation-timeline: view();
+      animation-range: entry 30% cover 42%;
+    }
+    .contact-scribble path {
+      animation: contact-draw linear both;
+      animation-timeline: view();
+      animation-range: entry 40% cover 45%;
+    }
+  }
+}
+@keyframes contact-mark {
+  from {
+    background-size: 0% 58%;
+  }
+}
+@keyframes contact-draw {
+  from {
+    stroke-dashoffset: 1;
   }
 }
 
@@ -684,13 +800,6 @@ html.lenis body {
   transition-duration: 1s;
   transition-delay: calc(0.15s + var(--k, 0) * 0.14s);
 }
-.learn-promo-fill {
-  transform: scaleX(0);
-  transform-origin: left center;
-}
-.learn-promo-fill[data-done="true"] {
-  transform: none;
-}
 @media (prefers-reduced-motion: no-preference) {
   .learn-promo[data-active="true"] .learn-promo-people {
     transform-origin: 50% 100%;
@@ -699,10 +808,6 @@ html.lenis body {
   .learn-promo-mark {
     animation: learn-promo-drift 16s ease-in-out infinite alternate;
   }
-  .learn-promo-fill[data-run="true"] {
-    animation: learn-promo-fill linear forwards;
-  }
-  .learn-promos[data-paused="true"] .learn-promo-fill,
   .learn-promos[data-paused="true"] .learn-promo-people,
   .learn-promos[data-paused="true"] .learn-promo-mark {
     animation-play-state: paused;
@@ -714,14 +819,6 @@ html.lenis body {
   .learn-promo-line,
   .learn-promo-person {
     transition: none !important;
-  }
-  .learn-promo-fill[data-run="true"] {
-    transform: none;
-  }
-}
-@keyframes learn-promo-fill {
-  to {
-    transform: none;
   }
 }
 @keyframes learn-promo-breathe {

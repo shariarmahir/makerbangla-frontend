@@ -14,10 +14,12 @@ export async function Deals() {
   const offers = deals(await storeProducts());
   if (!offers.length) return null;
   return (
-    <section data-ruler-label="Deals" aria-labelledby="deals-title" className="container-x reveal py-10 sm:py-12">
+    <section data-ruler-label="Deals" aria-labelledby="deals-title" className="container-x reveal section-y">
       <div className="min-w-0">
-        <h2 id="deals-title" className="section-title mb-5 flex items-center gap-4 after:mr-28 after:h-px after:flex-1 after:bg-line">
-          Deals Of The Month
+        <h2 id="deals-title" className="mb-5 flex items-center gap-4 text-[clamp(1.15rem,2.4vw,1.75rem)] leading-none font-black tracking-tight text-ink after:mr-28 after:h-px after:flex-1 after:bg-line">
+          <span>
+            Deals Of The <span className="text-brand">Month</span>
+          </span>
         </h2>
         <Carousel label="Deals of the month" item="basis-full md:basis-1/2 xl:basis-1/3" headerArrows className="-mx-2">
           {offers.map((p) => {

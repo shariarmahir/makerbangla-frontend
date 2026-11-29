@@ -1,12 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Nunito } from "next/font/google";
+import { Inter } from "next/font/google";
 import { categories } from "@/lib/data/catalog";
 import { site } from "@/lib/site";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
-// Rounded face for the scroll ruler's section index.
-const nunito = Nunito({ subsets: ["latin"], weight: ["800"], variable: "--font-nunito", display: "swap", preload: false });
 
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
@@ -52,7 +50,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     // suppressHydrationWarning only covers these two elements' own attributes (one level deep):
     // browser extensions (QuillBot, Grammarly, dark-mode tools…) stamp attributes on <html>/<body>
     // before React hydrates. Content mismatches inside are still reported.
-    <html lang="en" className={`${inter.variable} ${nunito.variable}`} data-scroll-behavior="smooth" suppressHydrationWarning>
+    <html lang="en" className={inter.variable} data-scroll-behavior="smooth" suppressHydrationWarning>
       <body className="flex min-h-dvh flex-col overflow-x-clip" suppressHydrationWarning>
         {children}
       </body>

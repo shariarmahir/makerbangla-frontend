@@ -12,144 +12,194 @@ import { Avatar, Pill, type PillTone } from "./ui";
 export type Person = { id: string; name: string; photo?: string };
 type Exec = ReturnType<typeof useAction>["exec"];
 
-const columns: Record<TaskStatus, { label: string; dot: string; head: string }> = {
-  todo: { label: "To do", dot: "bg-subtle", head: "bg-soft" },
-  doing: { label: "In progress", dot: "bg-brand", head: "bg-tile-sky/60" },
-  review: { label: "Review", dot: "bg-tile-yellow", head: "bg-tile-butter/70" },
-  done: { label: "Done", dot: "bg-tile-navy", head: "bg-tile-navy/10" },
-};
-export const priorityTone: Record<Task["priority"], PillTone> = { low: "neutral", normal: "confirmed", important: "pending", emergency: "warn" };
+const taskState = {
+  todo: "To do",
+  doing: "In progress",
+  review: "In review",
+  done: "Completed",
+} as const;
 
-export function TasksBoard({ tasks, people, me, isAdmin, canAssign = isAdmin, today }: { tasks: Task[]; people: Person[]; me: string; isAdmin: boolean; canAssign?: boolean; today: string }) {
+export const priorityTone: Record<Task["priority"], PillTone> = { low: "neutral", normal: "confirmed", important: "pending", emergency: "warn" };
+const dateLabel = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+const taskFilters = ["All", "Open", "In review", "Completed", "Declined"] as const;
+type TaskFilter = (typeof taskFilters)[number];
+
+function matchesFilter(task: Task, filter: TaskFilter) {
+  if (filter === "All") return true;
+  if (filter === "Declined") return task.response === "declined";
+  if (task.response === "declined") return false;
+  if (filter === "Open") return task.status === "todo" || task.status === "doing";
+  return task.status === (filter === "In review" ? "review" : "done");
+}
+
+export function TasksBoard({ tasks, people, me, isAdmin, canAssign = isAdmin, today, showReview = false }: { tasks: Task[]; people: Person[]; me: string; isAdmin: boolean; canAssign?: boolean; today: string; showReview?: boolean }) {
   const { pending, exec } = useAction();
   const [edit, setEdit] = useState<Partial<Task> | null>(null);
   const [submit, setSubmit] = useState<Task | null>(null);
   const [decline, setDecline] = useState<Task | null>(null);
   const [who, setWho] = useState("all");
-  const person = (id: string) => people.find((p) => p.id === id) ?? { id, name: "Unassigned" };
-  const shown = tasks.filter((t) => who === "all" || t.assignee === who);
-  const declined = shown.filter((t) => t.response === "declined");
-
-  const move = (t: Task, dir: number) => {
-    const next = taskStatuses[taskStatuses.indexOf(t.status) + dir];
-    if (!next) return;
-    if (next === "review" && !isAdmin) return setSubmit(t);
-    exec(() => moveTask({ id: t.id, status: next }));
+  const [filter, setFilter] = useState<TaskFilter>(showReview ? "In review" : "All");
+  const [query, setQuery] = useState("");
+  const [view, setView] = useState<"list" | "board">("list");
+  const assignees = new Map(people.map((person) => [person.id, person]));
+  const counts = {
+    toAnswer: tasks.filter((task) => task.response === "pending" && (isAdmin || task.assignee === me || task.createdBy === me)).length,
+    due: tasks.filter((task) => matchesFilter(task, "Open") && task.due && task.due <= today).length,
+    review: tasks.filter((task) => matchesFilter(task, "In review")).length,
   };
+  const name = (id: string) => assignees.get(id)?.name ?? "Former team member";
+  const search = query.trim().toLowerCase();
+  const shown = tasks.filter((task) => (who === "all" || task.assignee === who) && matchesFilter(task, filter) &&
+    (!search || [task.title, task.orderId, name(task.assignee), task.detail].some((value) => value?.toLowerCase().includes(search))))
+    .sort((a, b) => Number(b.response === "pending" && b.assignee === me) - Number(a.response === "pending" && a.assignee === me)
+      || Number(matchesFilter(b, "Open")) - Number(matchesFilter(a, "Open"))
+      || priorities.indexOf(b.priority) - priorities.indexOf(a.priority)
+      || (a.due || "9999").localeCompare(b.due || "9999")
+      || b.createdAt.localeCompare(a.createdAt));
+
+  function move(task: Task, status: TaskStatus) {
+    if (status === "review" && !isAdmin) setSubmit(task);
+    else void exec(() => moveTask({ id: task.id, status }));
+  }
+
+  function taskCard(task: Task, board = false) {
+    const assignee = assignees.get(task.assignee);
+    const waiting = task.response === "pending";
+    const declined = task.response === "declined";
+    const canAnswer = waiting && task.assignee === me;
+    const canEdit = isAdmin || (canAssign && task.createdBy === me && task.status === "todo" && task.response !== "accepted");
+    const canWork = !waiting && !declined && (isAdmin || task.assignee === me);
+    const late = task.due && task.due < today && matchesFilter(task, "Open");
+    const review = task.status === "review" && isAdmin;
+    const hasActions = canAnswer || canEdit || isAdmin || (canWork && (task.status === "todo" || task.status === "doing"));
+    return (
+      <li key={task.id} className={cn("min-w-0 rounded-xl border bg-white p-4", late ? "border-sale/35" : "border-line", !board && "lg:p-5")}>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <h3 className="min-w-0 text-base font-bold break-words text-ink">{task.title}</h3>
+          <span className="flex flex-wrap items-center gap-1.5">
+            <Pill tone={declined ? "cancelled" : waiting ? "pending" : task.status === "done" ? "delivered" : "neutral"}>
+              {declined ? "Declined" : waiting ? "Awaiting acceptance" : taskState[task.status]}
+            </Pill>
+            {task.priority !== "normal" && <Pill tone={priorityTone[task.priority]}><span className="capitalize">{task.priority}</span></Pill>}
+          </span>
+        </div>
+        {task.detail && <p className="mt-2 text-sm leading-relaxed break-words whitespace-pre-wrap text-subtle">{task.detail}</p>}
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-subtle">
+          <span className="inline-flex items-center gap-2"><Avatar name={name(task.assignee)} photo={assignee?.photo} size={22} />{task.assignee === me ? "Assigned to you" : name(task.assignee)}</span>
+          {task.createdBy !== task.assignee && <span>Assigned by {name(task.createdBy)}</span>}
+          {task.due && <span className={cn("font-semibold", late ? "text-sale" : "text-ink")}>{late ? "Overdue since" : "Due"} <time dateTime={task.due}>{dateLabel.format(new Date(task.due + "T00:00:00Z"))}</time></span>}
+          {task.orderId && <span className="font-semibold text-tile-navy">Order {task.orderId}</span>}
+        </div>
+        {(task.declineReason || task.submission) && <p className="mt-3 rounded-lg bg-soft p-3 text-sm leading-relaxed break-words whitespace-pre-wrap text-ink">
+          <strong className="mr-1">{declined ? "Reason" : "Submitted work"}</strong>{declined ? task.declineReason : task.submission}
+        </p>}
+        {hasActions && <div className="mt-3 flex flex-wrap gap-2 border-t border-line pt-3">
+          {canAnswer && <TaskAnswer task={task} exec={exec} pending={pending} onDecline={() => setDecline(task)} />}
+          {review && <>
+            <Btn size="sm" tone="soft" disabled={pending} onClick={() => void exec(() => moveTask({ id: task.id, status: "doing" }), "Task returned")}>Return to work</Btn>
+            <Btn size="sm" tone="accent" disabled={pending} onClick={() => void exec(() => moveTask({ id: task.id, status: "done" }), "Submission approved")}>Approve</Btn>
+          </>}
+          {canWork && task.status === "todo" && <Btn size="sm" tone="soft" disabled={pending} onClick={() => move(task, "doing")}>Start task</Btn>}
+          {canWork && task.status === "doing" && <>
+            <Btn size="sm" tone="accent" disabled={pending} onClick={() => move(task, "review")}>{isAdmin ? "Move to review" : "Submit work"}</Btn>
+            <Btn size="sm" tone="ghost" disabled={pending} onClick={() => move(task, "todo")}>Move to to-do</Btn>
+          </>}
+          {isAdmin && task.status === "done" && <Btn size="sm" tone="soft" disabled={pending} onClick={() => move(task, "review")}>Reopen</Btn>}
+          {canEdit && <Btn size="sm" tone="ghost" onClick={() => setEdit(task)}>{declined ? "Reassign" : "Edit task"}</Btn>}
+          {isAdmin && <ConfirmButton size="icon" label="Delete task" onConfirm={() => void exec(() => deleteTasks({ ids: [task.id] }), "Task deleted")} className="ml-auto" />}
+        </div>}
+      </li>
+    );
+  }
+
+  function changeFilter(next: TaskFilter) {
+    setFilter(next);
+    if (next === "Declined") setView("list");
+  }
 
   return (
-    <div>
-      {canAssign && <div className="mb-4 flex flex-wrap items-center gap-2">
-        <Btn tone="primary" onClick={() => setEdit({ priority: "normal" })}>Assign task</Btn>
-        {people.length > 1 && (
-          <select value={who} onChange={(e) => setWho(e.target.value)} aria-label="Filter by person" className={cn(input, "w-auto min-w-44 bg-white")}>
-            <option value="all">Everyone</option>
-            {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
-        )}
-        {declined.length > 0 && <Pill tone="cancelled">{declined.length} declined</Pill>}
-        {shown.some((t) => t.status === "done") && isAdmin && (
-          <ConfirmButton label="Clear done" confirm="Clear all done" onConfirm={() => exec(() => deleteTasks({ ids: shown.filter((t) => t.status === "done").map((t) => t.id) }), "Done tasks cleared")} className="ml-auto" />
-        )}
-      </div>}
-
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        {taskStatuses.map((s) => {
-          const list = shown.filter((t) => t.status === s).sort((a, b) => Number(b.response === "declined") - Number(a.response === "declined") || priorities.indexOf(b.priority) - priorities.indexOf(a.priority));
-          return (
-            <section key={s} className="flex min-w-0 flex-col rounded-[22px] bg-white p-3 ring-1 ring-line">
-              <header className={cn("mb-3 flex items-center gap-2 rounded-xl px-3 py-2 text-[13px] font-black text-ink", columns[s].head)}>
-                <span className={cn("size-2.5 rounded-full", columns[s].dot)} />
-                {columns[s].label}
-                <span className="ml-auto rounded-full bg-white px-2 text-[11px] tabular-nums">{list.length}</span>
-              </header>
-              <ul className="flex flex-1 flex-col gap-2.5">
-                {list.length === 0 && <li className="rounded-xl border border-dashed border-line py-6 text-center text-[12px] font-semibold text-subtle">Nothing here</li>}
-                {list.map((t) => {
-                  const p = person(t.assignee);
-                  const assignedBy = t.createdBy !== t.assignee ? people.find((member) => member.id === t.createdBy) : undefined;
-                  const late = t.due && t.due < today && t.status !== "done";
-                  const mine = isAdmin || t.assignee === me;
-                  const waiting = t.response === "pending";
-                  const answer = !isAdmin && waiting && t.assignee === me;
-                  const canEdit = isAdmin || (canAssign && t.createdBy === me && s === "todo" && t.response !== "accepted");
-                  const canMove = mine && !waiting && t.response !== "declined" && (isAdmin || (s !== "review" && s !== "done"));
-                  return (
-                    <li key={t.id} className={cn("rounded-xl border border-line bg-white p-3", t.priority === "emergency" && "border-tile-coral/60", t.response === "declined" && "bg-tile-coral/5")}>
-                      <div className="flex items-center gap-1.5">
-                        <Pill tone={priorityTone[t.priority]}>{t.priority === "emergency" && <Icon name="flame" className="size-3" />}{t.priority}</Pill>
-                        {waiting && <Pill tone="confirmed">{answer ? "New for you" : "Awaiting answer"}</Pill>}
-                        {t.response === "declined" && <Pill tone="cancelled">Declined</Pill>}
-                        {canEdit && <Btn size="sm" tone="ghost" onClick={() => setEdit(t)} aria-label={`Edit ${t.title}`} className="ml-auto">Edit</Btn>}
-                      </div>
-                      <p className="mt-2 text-[13px] leading-snug font-black text-ink">{t.title}</p>
-                      {t.detail && <p className="mt-1 whitespace-pre-wrap break-words text-[12px] leading-snug text-subtle">{t.detail}</p>}
-                      {t.orderId && <p className="mt-1.5 flex items-center gap-1 text-[11.5px] font-black text-tile-navy"><Icon name="cart" className="size-3.5 text-brand" />{t.orderId}</p>}
-                      {t.response === "declined" && t.declineReason && <p className="mt-2 rounded-lg bg-tile-coral/10 px-2 py-1.5 text-[11.5px] leading-snug text-sale"><b>Reason:</b> {t.declineReason}</p>}
-                      {t.submission && <p className="mt-2 rounded-lg bg-tile-butter/50 px-2 py-1.5 text-[11.5px] leading-snug text-tile-navy"><b>Submitted:</b> {t.submission}</p>}
-                      <div className="mt-3 flex items-center gap-2">
-                        <Avatar name={p.name} photo={"photo" in p ? p.photo : undefined} size={24} />
-                        <span className="min-w-0 flex-1 truncate text-[11.5px] font-bold text-subtle">{p.name}</span>
-                        {t.due && <span className={cn("flex items-center gap-1 text-[11px] font-bold", late ? "text-sale" : "text-subtle")}><Icon name="calendar-days" className="size-3" />{t.due.slice(5).replace("-", "/")}</span>}
-                      </div>
-                      {assignedBy && <p className="mt-1 text-[11px] text-subtle">Assigned by {assignedBy.name}</p>}
-                      {answer ? (
-                        <TaskAnswer task={t} exec={exec} pending={pending} onDecline={() => setDecline(t)} className="mt-2.5 border-t border-line pt-2.5" />
-                      ) : (
-                        (canMove || isAdmin) && (
-                          <div className="mt-2.5 flex flex-wrap items-center gap-1 border-t border-line pt-2.5">
-                            {isAdmin && s === "review" ? <>
-                              <Btn size="sm" tone="soft" disabled={pending} onClick={() => exec(() => moveTask({ id: t.id, status: "doing" }), "Task returned to employee")}>Return</Btn>
-                              <Btn size="sm" tone="accent" disabled={pending} onClick={() => exec(() => moveTask({ id: t.id, status: "done" }), "Submission approved")}>Approve</Btn>
-                            </> : canMove && <>
-                              {s === "todo" && <Btn size="sm" tone="soft" disabled={pending} onClick={() => move(t, 1)}>Start</Btn>}
-                              {s === "doing" && <Btn size="sm" tone="ghost" disabled={pending} onClick={() => move(t, -1)}>Move to to-do</Btn>}
-                              {s === "doing" && <Btn size="sm" tone="accent" disabled={pending} onClick={() => move(t, 1)}>{isAdmin ? "Move to review" : "Submit work"}</Btn>}
-                              {s === "done" && <Btn size="sm" tone="soft" disabled={pending} onClick={() => move(t, -1)}>Reopen</Btn>}
-                            </>}
-                            {isAdmin && <ConfirmButton size="icon" label="Delete task" onConfirm={() => exec(() => deleteTasks({ ids: [t.id] }), "Task deleted")} className="ml-auto" />}
-                          </div>
-                        )
-                      )}
-                    </li>
-                  );
+    <section id="assignments" aria-labelledby="assignments-title" className="min-w-0 scroll-mt-20 rounded-2xl border border-line bg-white shadow-sm">
+      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-5 sm:px-6">
+        <div>
+          <h2 id="assignments-title" className="text-lg font-bold text-ink">{isAdmin ? "Team assignments" : canAssign ? "Task queue" : "My assignments"}</h2>
+          {tasks.length > 0 && <p className="mt-1 text-xs text-subtle">{tasks.length} {tasks.length === 1 ? "assignment" : "assignments"} in this workspace</p>}
+        </div>
+        {canAssign && <Btn tone="accent" onClick={() => setEdit({ priority: "normal" })}>Assign task</Btn>}
+      </header>
+      {tasks.length === 0 ? (
+        <div className="grid justify-items-center px-5 py-14 text-center sm:py-20">
+          <div className="mb-4 grid size-14 place-items-center rounded-2xl bg-tile-sky/60 text-tile-navy"><Icon name="clipboard-check" className="size-6" /></div>
+          <h3 className="text-lg font-bold text-ink">{canAssign ? "No assignments yet" : "No tasks assigned to you"}</h3>
+          <p className="mt-2 max-w-sm text-sm leading-relaxed text-subtle">{canAssign ? "Use Assign task to send work to an active team member and set a deadline." : "New assignments appear here for you to accept, work on, and submit for review."}</p>
+        </div>
+      ) : (
+        <>
+          <dl className="grid grid-cols-3 divide-x divide-line border-b border-line bg-soft/70">
+            {[
+              { label: "Awaiting acceptance", count: counts.toAnswer },
+              { label: "Due or overdue", count: counts.due },
+              { label: "In review", count: counts.review },
+            ].map((item) => (
+              <div key={item.label} className="min-w-0">
+                <dt className="px-3 pt-3 text-[11px] font-semibold text-subtle sm:px-5">{item.label}</dt>
+                <dd className="px-3 pb-3 text-2xl font-bold text-ink tabular-nums sm:px-5">{item.count}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className="space-y-4 p-4 sm:p-6">
+            <div className="flex flex-wrap items-center gap-2">
+              <input type="search" aria-label="Search assignments" placeholder="Search tasks, people or orders" className={cn(input, "min-w-0 flex-1 basis-full bg-white sm:max-w-sm sm:basis-auto")} value={query} onChange={(event) => setQuery(event.target.value)} />
+              {canAssign && people.length > 1 && <select aria-label="Filter by assignee" className={cn(input, "w-auto max-w-full bg-white")} value={who} onChange={(event) => setWho(event.target.value)}>
+                <option value="all">All assignees</option>
+                {people.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+              </select>}
+              {filter !== "Declined" && <div role="group" aria-label="Task layout" className="ml-auto flex gap-1 rounded-lg bg-soft p-1">
+                {(["list", "board"] as const).map((layout) => <button key={layout} type="button" onClick={() => setView(layout)} aria-pressed={view === layout} className={cn("min-h-8 rounded-md px-2.5 text-xs font-bold capitalize focus-visible:outline-2 focus-visible:outline-brand", view === layout ? "bg-white text-tile-navy shadow-sm" : "text-subtle")}>{layout}</button>)}
+              </div>}
+            </div>
+            <div role="group" aria-label="Task status" className="flex flex-wrap gap-1.5">
+              {taskFilters.map((status) => <button key={status} type="button" aria-pressed={filter === status} onClick={() => changeFilter(status)} className={cn("min-h-9 rounded-lg border px-3 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-brand", filter === status ? "border-tile-navy bg-tile-navy text-white" : "border-line text-subtle hover:bg-soft")}>{status}</button>)}
+              {isAdmin && filter === "Completed" && shown.length > 0 && (
+                <ConfirmButton label="Clear completed" confirm={`Delete ${shown.length} shown`} className="ml-auto" onConfirm={() => void exec(() => deleteTasks({ ids: shown.map((task) => task.id) }), "Completed tasks cleared")} />
+              )}
+            </div>
+            {shown.length === 0 ? <p className="rounded-xl border border-dashed border-line bg-soft/40 px-4 py-9 text-center text-sm text-subtle">No assignments match these filters.</p>
+              : view === "list" ? <ul className="space-y-3">{shown.map((task) => taskCard(task))}</ul>
+              : <div className="grid gap-3 md:grid-cols-2">
+                {taskStatuses.map((status) => {
+                  const lane = shown.filter((task) => task.status === status);
+                  if (lane.length === 0) return null;
+                  return <section key={status} aria-label={taskState[status]} className="min-w-0 rounded-xl border border-line bg-soft/60 p-2.5">
+                    <div className="mb-2 flex items-center justify-between px-1 text-xs font-bold text-ink"><h3>{taskState[status]}</h3><span className="text-subtle">{lane.length}</span></div>
+                    <ul className="space-y-2">{lane.map((task) => taskCard(task, true))}</ul>
+                  </section>;
                 })}
-              </ul>
-            </section>
-          );
-        })}
-      </div>
+              </div>}
+          </div>
+        </>
+      )}
 
-      <Modal open={canAssign && !!edit} onOpenChange={(o) => !o && setEdit(null)} title={edit?.id ? "Edit task" : "Assign task"}>
+      <Modal open={canAssign && !!edit} onOpenChange={(open) => !open && setEdit(null)} title={edit?.id ? "Edit task" : "Assign task"}>
         {canAssign && edit && <TaskForm task={edit} people={people} isAdmin={isAdmin} me={me} onDone={() => setEdit(null)} />}
       </Modal>
-      <Modal open={!!decline} onOpenChange={(o) => !o && setDecline(null)} title="Decline task">
+      <Modal open={!!decline} onOpenChange={(open) => !open && setDecline(null)} title="Decline task">
         {decline && <DeclineForm task={decline} onDone={() => setDecline(null)} />}
       </Modal>
-
-      <Modal open={!!submit} onOpenChange={(o) => !o && setSubmit(null)} title="Submit for review">
-        {submit && (
-          <form
-            className="space-y-3"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const note = String(new FormData(e.currentTarget).get("submission") ?? "");
-              const r = await exec(() => moveTask({ id: submit.id, status: "review", submission: note }), "Sent for review");
-              if (r.ok) setSubmit(null);
-            }}
-          >
-            <p className="text-[13px] font-bold text-ink">{submit.title}</p>
-            <Field label="What did you do?"><textarea name="submission" required maxLength={600} className={textarea} placeholder="e.g. Packed 12 orders, handed to Pathao at 4 pm." /></Field>
-            <div className="flex justify-end gap-2">
-              <Btn onClick={() => setSubmit(null)}>Cancel</Btn>
-              <Btn type="submit" tone="accent" disabled={pending}><Icon name="send" className="size-4" /> Submit</Btn>
-            </div>
-          </form>
-        )}
+      <Modal open={!!submit} onOpenChange={(open) => !open && setSubmit(null)} title="Submit for review">
+        {submit && <form className="space-y-4" onSubmit={async (event) => {
+          event.preventDefault();
+          const submission = String(new FormData(event.currentTarget).get("submission") ?? "");
+          if ((await exec(() => moveTask({ id: submit.id, status: "review", submission }), "Sent for review")).ok) setSubmit(null);
+        }}>
+          <p className="text-sm font-bold text-ink">{submit.title}</p>
+          <Field label="Work completed"><textarea name="submission" required maxLength={600} className={textarea} placeholder="Summarise what you completed." /></Field>
+          <div className="flex justify-end gap-2"><Btn onClick={() => setSubmit(null)}>Cancel</Btn><Btn type="submit" tone="accent" disabled={pending}>Submit work</Btn></div>
+        </form>}
       </Modal>
-    </div>
+    </section>
   );
 }
+
 
 /** Create or edit a task. Used by the board, Team (assign to a member) and order details (task about an order). */
 export function TaskForm({ task, people, isAdmin, me, onDone }: { task: Partial<Task>; people: Person[]; isAdmin: boolean; me: string; onDone: () => void }) {

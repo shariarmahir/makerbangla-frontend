@@ -31,7 +31,7 @@ function EntryCard({ entry, editable }: { entry: PortfolioEntry; editable: boole
       <h3 className="mt-3 text-lg leading-tight font-black tracking-tight text-ink wrap-anywhere">{entry.title}</h3>
       {entry.summary && <p className="mt-2 mb-2 text-sm leading-relaxed text-ink-2 wrap-anywhere">{entry.summary}</p>}
       <div className="mt-auto pt-2">
-        <Link href={href} prefetch={false} className="inline-flex min-h-10 items-center gap-1.5 text-sm font-bold text-brand-strong hover:underline focus-visible:outline-2 focus-visible:outline-brand">{entry.kind === "recipe" ? "View recipe" : entry.kind === "circuit" ? "View design" : "Event details"}<ArrowUpRight aria-hidden className="size-4" /></Link>
+        <a href={href} className="inline-flex min-h-10 items-center gap-1.5 text-sm font-bold text-brand-strong hover:underline focus-visible:outline-2 focus-visible:outline-brand">{entry.kind === "recipe" ? "View recipe" : entry.kind === "circuit" ? "View design" : "Event details"}<ArrowUpRight aria-hidden className="size-4" /></a>
         {editable && <PortfolioEntryControls entry={entry} />}
       </div>
     </article>
@@ -54,6 +54,7 @@ export function PortfolioView({ member, portfolio, owner }: Props) {
             {portfolio.headline && <p className="mt-4 max-w-xl text-lg leading-snug font-semibold text-blue-50 wrap-anywhere sm:text-xl">{portfolio.headline}</p>}
             <div className="mt-6 flex flex-wrap gap-2.5">
               {owner && <PortfolioEditor member={member} portfolio={{ headline: portfolio.headline, bio: portfolio.bio, skills: portfolio.skills, published: portfolio.published }} />}
+              {owner && <Link href="/learn" className={coverButton}>Learning Hub <ArrowUpRight aria-hidden className="size-4" /></Link>}
               <Link href="#portfolio-projects" className={coverButton}>View projects <ArrowDown aria-hidden className="size-4" /></Link>
               {owner && portfolio.published && portfolio.handle && <Link href={`/portfolio/${portfolio.handle}`} className={coverButton}>Open public portfolio <ArrowUpRight aria-hidden className="size-4" /></Link>}
             </div>

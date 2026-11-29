@@ -1,6 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
+import { updateTag } from "next/cache";
 import { log, mutate } from "@/lib/admin/db";
 import { backendRequest, hasBackend } from "@/lib/backend";
 import { products } from "@/lib/data/catalog";
@@ -39,6 +40,7 @@ export async function placeOrder(_: PlaceOrderState, form: FormData): Promise<Pl
   if (hasBackend()) {
     const body = Object.fromEntries(["name", "phone", "email", "delivery", "address", "city", "area", "note", "items", "company", "expectedTotal"].map((field) => [field, String(form.get(field) ?? "")]));
     const result = await backendRequest<Order>("/orders", { body, checkoutKey: String(form.get("checkoutKey") ?? "") || undefined });
+    if (result.ok) updateTag("catalog");
     return result.ok ? { ok: true, order: result.data } : { ok: false, message: result.error, errors: result.fields };
   }
   if (process.env.NODE_ENV === "production") return { ok: false, message: `Online checkout is opening soon. Please call ${site.phone} to place this order.` };

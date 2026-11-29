@@ -25,7 +25,7 @@ const DURATION = 6000;
 
 /**
  * Learning Hub promo banners: narrower than the hero, auto-advancing with a cross-fade and
- * staggered rise (no arrows). Progress segments double as the slide picker; swipe on touch.
+ * staggered rise (no arrows, no progress bar); swipe on touch.
  * Pauses on hover/focus, while off screen or in a background tab; static under reduced motion.
  */
 export function LearnPromos({ slides }: { slides: LearnPromo[] }) {
@@ -51,6 +51,13 @@ export function LearnPromos({ slides }: { slides: LearnPromo[] }) {
   }, []);
 
   const paused = hold || !visible;
+
+  // Advance every DURATION ms while playing; the timer restarts on each slide and on resume.
+  useEffect(() => {
+    if (paused || slides.length < 2 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const id = window.setTimeout(() => go(active + 1), DURATION);
+    return () => window.clearTimeout(id);
+  }, [active, paused, go, slides.length]);
 
   return (
     <div
@@ -135,30 +142,6 @@ export function LearnPromos({ slides }: { slides: LearnPromo[] }) {
         })}
       </div>
 
-      {/* Progress segments: fill over each slide's time, click to jump */}
-      <div className="mt-4 flex justify-center gap-2">
-        {slides.map((s, i) => (
-          <button
-            key={s.id}
-            type="button"
-            aria-label={`Show ${s.kicker}`}
-            aria-current={i === active}
-            onClick={() => go(i)}
-            className="group/seg relative h-6 w-10 sm:w-14"
-          >
-            <span className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 overflow-hidden rounded-full bg-ink/12 transition-colors group-hover/seg:bg-ink/20">
-              <span
-                key={i === active ? `on-${active}` : "off"}
-                className="learn-promo-fill absolute inset-0 rounded-full bg-tile-navy"
-                data-run={i === active}
-                data-done={i < active}
-                style={{ animationDuration: `${DURATION}ms` }}
-                onAnimationEnd={() => go(active + 1)}
-              />
-            </span>
-          </button>
-        ))}
-      </div>
     </div>
   );
 }

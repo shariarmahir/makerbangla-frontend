@@ -3,6 +3,7 @@ import { SiteFooter } from "@/components/layout/site-footer";
 import { ScrollRuler } from "@/components/layout/scroll-ruler";
 import { SiteHeader } from "@/components/layout/site-header";
 import { SmoothScroll } from "@/components/layout/smooth-scroll";
+import { TechBackdrop } from "@/components/layout/tech-backdrop";
 import { VisitBeacon } from "@/components/layout/visit-beacon";
 
 /** Storefront frame: header, main, footer. The dashboard has its own frame. */
@@ -20,6 +21,7 @@ export default function StoreLayout({ children }: LayoutProps<"/">) {
       <Suspense><VisitBeacon /></Suspense>
       <SmoothScroll />
       <ScrollRuler />
+      <TechBackdrop />
     </>
   );
 }

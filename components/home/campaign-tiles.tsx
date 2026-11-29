@@ -69,7 +69,7 @@ function PhotoTile({ lines, href, image }: { lines: [string, string]; href: stri
 
 export function CampaignTiles() {
   return (
-    <section aria-label="Campaigns" className="container-x reveal grid gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:gap-4">
+    <section aria-label="Campaigns" className="container-x reveal section-y grid gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:gap-4">
       <ProductTile lines={["Genuine", "Components"]} href="/shop?category=microcontrollers" image="/images/cutouts/arduino-uno-r3.webp" alt="Arduino Uno R3" tone="yellow" />
       <ProductTile lines={["Maker", "Essentials"]} href="/shop?category=prototyping" image="/images/cutouts/resistor-kit.webp" alt="Resistor assortment" tone="brand" />
       <div className="grid gap-3 sm:col-span-2 sm:grid-cols-2 lg:col-span-1 lg:grid-cols-1 lg:gap-4">

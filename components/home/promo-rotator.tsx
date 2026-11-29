@@ -8,8 +8,8 @@ export async function PromoRotator() {
   if (!offers.length) return null;
   return (
     // Sits between the category rows on the same soft background, so it reads as a break in one flow.
-    <section aria-label="Offers" className="bg-soft">
-      <div className="container-x reveal pt-14 pb-10 sm:pt-16 sm:pb-12">
+    <section aria-label="Offers" className="bg-soft/60">
+      <div className="container-x reveal section-y">
         <PromoSlides offers={offers} />
       </div>
     </section>

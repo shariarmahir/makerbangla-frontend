@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { cacheLife } from "next/cache";
 import { ArrowRight, ArrowUpRight, CalendarDays, Clock } from "lucide-react";
-import { MagicLink } from "@/components/ui/magic-button";
+import { MagicFace, MagicLink } from "@/components/ui/magic-button";
 import { competitionPath, competitions, competitionStatus, type Competition } from "@/lib/challenges/catalog";
 import { productVisual } from "@/lib/catalog";
 import { missions } from "@/lib/circuit-forge/model";
@@ -123,11 +123,11 @@ export async function TechInsights() {
   ];
 
   return (
-    <section data-ruler-label="Insights" aria-labelledby="insights-title" className="bg-soft py-12 sm:py-16">
+    <section data-ruler-label="Insights" aria-labelledby="insights-title" className="section-y bg-soft/60">
       <div className="container-x">
-        <div className="mb-7 flex items-center justify-between gap-4">
+        <div className="mb-6 flex items-center justify-between gap-4 sm:mb-8">
           <h2 id="insights-title" className="text-[clamp(1.15rem,2.4vw,1.75rem)] font-black tracking-tight whitespace-nowrap text-ink">
-            Tech Insights <span className="text-brand">&amp;</span> Innovation
+            Tech Insights <span className="text-brand">&amp; Innovation</span>
           </h2>
           <MagicLink href="/blog" variant="brand" size="sm" className="shrink-0" aria-label={`All articles (${articles.length})`}>
             <span className="hidden sm:inline">All articles</span>
@@ -160,12 +160,9 @@ export async function TechInsights() {
 
               {/* Floating pills */}
               <div className="absolute right-4 bottom-4 hidden flex-col items-end gap-2 sm:flex">
-                <span className="flex items-center gap-2 rounded-full bg-white py-1.5 pr-1.5 pl-4 text-[13px] font-bold text-ink shadow-[0_10px_24px_-12px_rgb(0_0_0/0.6)]">
-                  Read article
-                  <span className="grid size-7 place-items-center rounded-full bg-brand text-white transition-transform duration-300 group-hover/lead:rotate-[-45deg]">
-                    <ArrowRight className="size-4" />
-                  </span>
-                </span>
+                <MagicFace variant="light" size="sm">
+                  Read article <ArrowRight className="size-4" />
+                </MagicFace>
                 <span className="flex items-center gap-1.5 rounded-full bg-white px-4 py-1.5 text-[13px] font-bold text-ink tabular-nums shadow-[0_10px_24px_-12px_rgb(0_0_0/0.6)]">
                   <Clock aria-hidden className="size-3.5 text-brand" /> {lead.minutes} min read
                 </span>
@@ -180,12 +177,9 @@ export async function TechInsights() {
                 Learn. Test.<br />
                 <span className="text-brand">Compete.</span>
               </h3>
-              <Link href="/learn" className="group/hub flex shrink-0 items-center gap-2 rounded-full py-1.5 pr-1.5 pl-4 text-[13px] font-bold text-tile-navy ring-1 ring-line transition-colors hover:bg-soft">
-                Learning Hub
-                <span className="grid size-7 place-items-center rounded-full bg-tile-navy text-tile-yellow transition-transform duration-300 group-hover/hub:translate-x-0.5">
-                  <ArrowRight className="size-4" />
-                </span>
-              </Link>
+              <MagicLink href="/learn" variant="default" size="sm" className="shrink-0">
+                Learning Hub <ArrowRight className="size-4" />
+              </MagicLink>
             </div>
 
             {/* Segmented stat strip: real counts from the Learning Hub data */}

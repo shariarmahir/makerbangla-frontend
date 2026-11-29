@@ -75,7 +75,7 @@ export function ProductsManager({ products, categories, isAdmin }: { products: C
         <Btn tone="primary" onClick={() => setEdit({ active: true, isNew: true, stock: 10 })}><Icon name="plus" className="size-4" /> Add product</Btn>
         <Btn onClick={() => setImporting(true)}><Icon name="upload" className="size-4 text-brand" /> Bulk import</Btn>
         <Btn onClick={() => download("products.csv", toCsv([["Name", "SKU", "Category", "Price", "Regular price", "Stock", "Active", "Summary"], ...shown.map((p) => [p.name, p.sku, p.category, p.price, p.oldPrice ?? "", p.stock, p.active ? "yes" : "no", p.summary])]))}><Icon name="download" className="size-4 text-brand" /> Export CSV</Btn>
-        {isAdmin && <ConfirmButton icon={false} label="Reset to site catalog" confirm="Reset all products" onConfirm={() => exec(() => resetProducts(), "Products reset to the site catalog")} className="ml-auto h-10 px-4" />}
+        {isAdmin && process.env.NODE_ENV !== "production" && <ConfirmButton icon={false} label="Reset to site catalog" confirm="Reset all products" onConfirm={() => exec(() => resetProducts(), "Products reset to the site catalog")} className="ml-auto h-10 px-4" />}
       </div>
 
       <Card>
@@ -144,7 +144,7 @@ export function ProductsManager({ products, categories, isAdmin }: { products: C
                         defaultValue={p.stock}
                         key={p.stock}
                         aria-label={`Stock for ${p.name}`}
-                        onBlur={(e) => Number(e.target.value) !== p.stock && exec(() => setStock({ slug: p.slug, stock: Number(e.target.value) }), "Stock updated")}
+                        onBlur={(e) => Number(e.target.value) !== p.stock && exec(() => setStock({ slug: p.slug, stock: Number(e.target.value), expectedStock: p.stock }), "Stock updated")}
                         onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
                         className={cn(input, "h-8 w-20 text-center tabular-nums", p.stock === 0 ? "text-sale ring-tile-coral/50" : p.stock <= 5 && "ring-tile-yellow")}
                       />
@@ -197,7 +197,7 @@ function ProductForm({ item, categories, pending, onSave, onCancel }: { item: Pa
       onSubmit={(e) => {
         e.preventDefault();
         const f = Object.fromEntries(new FormData(e.currentTarget));
-        onSave({ ...f, slug: item.slug, isNew: f.isNew === "on", active: f.active === "on" });
+        onSave({ ...f, slug: item.slug, expectedStock: item.slug ? item.stock : undefined, isNew: f.isNew === "on", active: f.active === "on" });
       }}
     >
       <div className="grid gap-3 sm:grid-cols-2">

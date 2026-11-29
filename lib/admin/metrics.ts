@@ -9,10 +9,13 @@ export const dayKey = (ms: number) => new Date(ms + DHAKA).toISOString().slice(0
 export const monthKey = (ms: number) => dayKey(ms).slice(0, 7);
 const at = (iso: string) => Date.parse(iso);
 
-type OrderFinancials = Pick<DashOrder, "createdAt" | "status" | "total" | "payments" | "source" | "lines">;
+type OrderFinancials = Pick<DashOrder, "createdAt" | "status" | "total" | "payments" | "source" | "lines"> & {
+  refunds?: { at: string; amount: number }[];
+};
 export type FinanceWorkspace = { orders: OrderFinancials[]; expenses: Db["expenses"] };
 
 export const paidOf = (o: Pick<DashOrder, "payments">) => o.payments.reduce((n, p) => n + p.amount, 0);
+const cashMovements = (o: OrderFinancials) => [...o.payments, ...(o.refunds ?? []).map((refund) => ({ at: refund.at, amount: -refund.amount }))];
 export const dueOf = (o: Pick<DashOrder, "status" | "payments" | "total">) => (o.status === "cancelled" ? 0 : Math.max(0, o.total - paidOf(o)));
 const live = (o: Pick<DashOrder, "status">) => o.status !== "cancelled";
 
@@ -45,7 +48,7 @@ export function monthly(db: FinanceWorkspace, now: number, n = 12) {
       sales[i] += o.total;
       orders[i]++;
     }
-    for (const p of o.payments) {
+    for (const p of cashMovements(o)) {
       const j = idx.get(monthKey(at(p.at)));
       if (j !== undefined) collected[j] += p.amount;
     }
@@ -61,7 +64,7 @@ export function monthly(db: FinanceWorkspace, now: number, n = 12) {
 export function totals(db: FinanceWorkspace, from: number, to: number) {
   const inRange = (t: number) => t >= from && t < to;
   const os = db.orders.filter((o) => inRange(at(o.createdAt)));
-  const collected = db.orders.flatMap((o) => o.payments).filter((p) => inRange(at(p.at))).reduce((n, p) => n + p.amount, 0);
+  const collected = db.orders.flatMap(cashMovements).filter((p) => inRange(at(p.at))).reduce((n, p) => n + p.amount, 0);
   const expenses = db.expenses.filter((e) => inRange(at(`${e.date}T00:00:00+06:00`))).reduce((n, e) => n + e.amount, 0);
   const sales = os.filter(live).reduce((n, o) => n + o.total, 0);
   return { orders: os.filter(live).length, cancelled: os.length - os.filter(live).length, sales, collected, expenses, profit: collected - expenses, avg: os.filter(live).length ? Math.round(sales / os.filter(live).length) : 0 };

@@ -92,8 +92,8 @@ export function MakerStory() {
   ];
 
   return (
-    <section data-ruler-label="Our story" aria-labelledby="story-title" className="bg-white">
-      <div className="container-x py-16 sm:py-24">
+    <section data-ruler-label="Our story" aria-labelledby="story-title">
+      <div className="container-x section-y">
         <div className="text-[clamp(1.75rem,3.3vw,2.85rem)] leading-[1.16] font-black tracking-[-0.03em] text-pretty text-ink lg:pr-[max(0px,calc(8.5rem-(100vw-100%)/2))]">
           <h2 id="story-title" className="inline">
             <Words parts={title} />

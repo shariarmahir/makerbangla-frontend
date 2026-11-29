@@ -1,4 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { learningDestination, memberAccessPath } from "@/lib/account/profile";
+import { MEMBER_COOKIE_NAME, readMemberSession } from "@/lib/account/service";
 import { SESSION_COOKIE, verifySession } from "@/lib/admin/session";
 import { readDb } from "@/lib/admin/db";
 import { backendRequest, hasBackend } from "@/lib/backend";
@@ -26,6 +28,12 @@ const learningDetails = new Set([
   ...competitions.flatMap(({ slug }) => [`competitions/${slug}`, `challenges/competitions/${slug}`]),
 ]);
 
+function privateLearningResponse(response: NextResponse) {
+  response.headers.set("Cache-Control", "private, no-store");
+  response.headers.set("X-Robots-Tag", "noindex");
+  return response;
+}
+
 export async function proxy(request: NextRequest) {
   const [, section = "", slug = "", ...rest] = request.nextUrl.pathname.split("/");
 
@@ -41,10 +49,21 @@ export async function proxy(request: NextRequest) {
     return;
   }
 
-  if (section === "learn" && learningDetails.has([slug, ...rest].join("/"))) return;
-  if (section === "learn" && slug === "challenges" && rest.length === 1 && /^[a-z0-9-]{1,90}$/.test(rest[0])) {
-    const { challenges } = await readDb();
-    if (challenges.some((item) => item.published && item.slug === rest[0])) return;
+  if (section === "learn") {
+    const member = await readMemberSession(request.cookies.get(MEMBER_COOKIE_NAME)?.value);
+    if (!member) {
+      const next = learningDestination(request.nextUrl.pathname + request.nextUrl.search) ?? "/learn";
+      const destination = new URL(memberAccessPath("/account", next), request.url);
+      return privateLearningResponse(NextResponse.redirect(destination));
+    }
+    if (!slug || (!rest.length && known.learn.has(slug)) || learningDetails.has([slug, ...rest].join("/"))) {
+      return privateLearningResponse(NextResponse.next());
+    }
+    if (slug === "challenges" && rest.length === 1 && /^[a-z0-9-]{1,90}$/.test(rest[0])) {
+      const { challenges } = await readDb();
+      if (challenges.some((item) => item.published && item.slug === rest[0])) return privateLearningResponse(NextResponse.next());
+    }
+    return privateLearningResponse(NextResponse.rewrite(new URL("/_not-found", request.url), { status: 404 }));
   }
 
   // Unknown detail URLs get a real 404 status (the pages stream under Suspense, so status can't change later).
@@ -53,4 +72,4 @@ export async function proxy(request: NextRequest) {
   }
 }
 
-export const config = { matcher: ["/products/:slug+", "/learn/:slug+", "/blog/:slug+", "/dashboard", "/dashboard/:path*"] };
+export const config = { matcher: ["/products/:slug+", "/learn/:path*", "/blog/:slug+", "/dashboard", "/dashboard/:path*"] };

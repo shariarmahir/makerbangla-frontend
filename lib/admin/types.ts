@@ -27,6 +27,7 @@ export type OrderStatus = (typeof orderStatuses)[number];
 export const statusLabel: Record<OrderStatus, string> = { pending: "New", confirmed: "Approved", packed: "Packed", shipped: "On the way", delivered: "Delivered", cancelled: "Cancelled" };
 export const couriers = ["Pathao", "Steadfast", "RedX", "Sundarban", "SA Paribahan", "eCourier", "Own rider"] as const;
 export type Payment = { amount: number; method: string; at: string; by?: string };
+export type OrderRefund = { id: string; amount: number; method: string; reference: string; reason: string; at: string; by: string };
 export type OrderJournalEntry = { kind: "assignment" | "tracking" | "document"; at: string; by: string; text: string };
 
 export type DashOrder = Order &
@@ -35,6 +36,7 @@ export type DashOrder = Order &
     /** Money off the items subtotal (manual orders and invoices). `total` already has it taken off. */
     discount?: number;
     payments: Payment[];
+    refunds?: OrderRefund[];
     history: { status: OrderStatus; at: string; by: string; note?: string }[];
     source: string;
     /** Who handles packing and dispatch: "admin" or an employee id. Set automatically on approval. */

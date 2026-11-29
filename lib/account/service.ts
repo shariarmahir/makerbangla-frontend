@@ -6,7 +6,7 @@ import { clientIp } from "@/lib/rate-limit";
 import { engineeringPaths, type EngineeringPath, type MemberProfile } from "./profile";
 
 const secure = process.env.NODE_ENV === "production";
-const cookieName = secure ? "__Host-mb_member" : "mb_member";
+export const MEMBER_COOKIE_NAME = secure ? "__Host-mb_member" : "mb_member";
 const cookieOptions = { httpOnly: true, sameSite: "lax", secure, path: "/", priority: "high" } as const;
 const tokenFormat = /^[\w-]{43}$/;
 const profileSchema = z.object({ name: z.string(), email: z.string(), path: z.enum(Object.keys(engineeringPaths) as EngineeringPath[]), discipline: z.string().nullable() });
@@ -20,13 +20,16 @@ export async function requestAccount<T extends z.ZodType>(path: string, schema: 
   const api = process.env.API_URL ?? (process.env.NODE_ENV === "development" ? "http://127.0.0.1:4000" : undefined);
   if (!api) return unavailable;
   try {
+    const base = new URL(api);
+    if (secure && base.protocol !== "https:") return unavailable;
     const internalKey = process.env.INTERNAL_API_KEY;
-    const response = await fetch(new URL(`/account/${path}`, api), {
+    const response = await fetch(new URL(`/account/${path}`, base), {
       method: options.method ?? (options.body ? "POST" : "GET"),
       headers: {
         ...(options.body && { "Content-Type": "application/json" }),
         ...(options.token && { Authorization: `Bearer ${options.token}` }),
-        ...(internalKey && { "X-Internal-Key": internalKey, "X-Client-Ip": clientIp(await headers()) }),
+        ...(internalKey && { "X-Internal-Key": internalKey }),
+        ...(internalKey && options.body && { "X-Client-Ip": clientIp(await headers()) }),
       },
       body: options.body && JSON.stringify(options.body),
       cache: "no-store",
@@ -46,27 +49,28 @@ export async function requestAccount<T extends z.ZodType>(path: string, schema: 
 }
 
 export async function currentToken() {
-  const token = (await cookies()).get(cookieName)?.value;
+  const token = (await cookies()).get(MEMBER_COOKIE_NAME)?.value;
   return token && tokenFormat.test(token) ? token : undefined;
 }
 
-export const getMember = cache(async (): Promise<MemberProfile | null> => {
-  const token = await currentToken();
-  if (!token) return null;
+export async function readMemberSession(token: string | undefined): Promise<MemberProfile | null> {
+  if (!token || !tokenFormat.test(token)) return null;
   const result = await requestAccount("me", profileSchema, { token });
   return result.ok ? result.data : null;
-});
+}
+
+export const getMember = cache(async () => readMemberSession(await currentToken()));
 
 export async function authenticateMember(mode: "sign-in" | "sign-up", body: object) {
   const result = await requestAccount(mode, sessionSchema, { body });
   if (!result.ok) return { error: result.error, fields: result.fields };
   const cookieStore = await cookies();
-  cookieStore.set(cookieName, result.data.token, { ...cookieOptions, expires: new Date(result.data.expiresAt) });
+  cookieStore.set(MEMBER_COOKIE_NAME, result.data.token, { ...cookieOptions, expires: new Date(result.data.expiresAt) });
   return null;
 }
 
 export async function endMemberSession() {
   const token = await currentToken();
   if (token) await requestAccount("sign-out", z.null(), { method: "POST", token });
-  (await cookies()).set(cookieName, "", { ...cookieOptions, maxAge: 0 });
+  (await cookies()).set(MEMBER_COOKIE_NAME, "", { ...cookieOptions, maxAge: 0 });
 }

@@ -53,10 +53,10 @@ function HeadTile({ row, count }: { row: Row; count: number }) {
   );
 }
 
-export async function CategoryShowcase({ rows = defaultRows, className, label = "Shop by category" }: { rows?: Row[]; className?: string; label?: string }) {
+export async function CategoryShowcase({ rows = defaultRows, className, label = "Shop by category", flush }: { rows?: Row[]; className?: string; label?: string; /** Continues the band above: no top padding. */ flush?: boolean }) {
   const catalogue = await storeProducts();
   return (
-    <section aria-label={label} className={cn("bg-soft py-8 sm:py-10", className)}>
+    <section aria-label={label} className={cn("bg-soft/60", flush ? "section-b" : "section-y", className)}>
       <div className="container-x space-y-8 sm:space-y-10">
         {rows.map((row) => (
           <div key={row.slug} className="reveal grid gap-x-5 gap-y-4 lg:grid-cols-[1fr_4fr]">

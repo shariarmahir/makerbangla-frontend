@@ -57,24 +57,24 @@ export function Shell({ user, alerts, badges, children }: { user: User; alerts: 
 
   const items = dashNav.filter((item) => allowed(user, item.area));
   const currentItem = items.find(({ href }) => path === href || (href !== "/dashboard" && path.startsWith(`${href}/`)));
-  const workspaceLabel = user.role === "admin" ? "Administration" : "Team workspace";
+  const workspaceLabel = user.role === "admin" ? "Owner workspace" : "Team workspace";
 
   function navigation(compact: boolean, onNavigate?: () => void) {
     return (
-      <nav aria-label="Dashboard" className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-4" data-lenis-prevent>
+      <nav aria-label="Dashboard" className="min-h-0 flex-1 overflow-y-auto px-3 pb-5" data-lenis-prevent>
         {items.map(({ href, label, icon, group }, index) => {
           const current = currentItem?.href === href;
           const badge = badges[href] ?? 0;
           const startsGroup = group !== items[index - 1]?.group;
           return (
             <div key={href}>
-              {startsGroup && (compact ? (index > 0 && <div aria-hidden className="mx-auto my-2 h-px w-7 bg-line" />) : (
-                <p className={cn("px-3 pb-1 text-[10px] font-semibold tracking-[0.11em] text-subtle uppercase", index > 0 && "mt-4")}>{group}</p>
+              {startsGroup && (compact ? (index > 0 && <div aria-hidden className="mx-auto my-2 h-px w-7 bg-white/20" />) : (
+                <p className={cn("px-3 pb-1.5 text-[10px] font-semibold tracking-[0.1em] text-white/65 uppercase", index > 0 && "mt-5")}>{group}</p>
               ))}
               <Link href={href} onNavigate={onNavigate} title={compact ? label : undefined} aria-label={compact ? label : undefined} aria-current={current ? "page" : undefined}
-                className={cn("relative my-0.5 flex min-h-9 items-center gap-2.5 rounded-lg border px-3 text-[13px] font-medium transition-colors", compact && "justify-center px-0", current ? "border-line bg-soft font-semibold text-tile-navy" : "border-transparent text-ink-2 hover:bg-soft hover:text-tile-navy")}>
-                {current && <span aria-hidden className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-brand" />}
-                <Icon name={icon} className={cn("size-4", current ? "text-brand-strong" : "text-subtle")} />
+                className={cn("relative my-0.5 flex min-h-10 items-center gap-2.5 rounded-lg border px-3 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-tile-yellow", compact && "justify-center px-0", current ? "border-white/15 bg-white/12 font-semibold text-white" : "border-transparent text-white/85 hover:bg-white/8 hover:text-white")}>
+                {current && <span aria-hidden className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-tile-yellow" />}
+                <Icon name={icon} className={cn("size-4", current ? "text-tile-yellow" : "text-white/70")} />
                 {!compact && <span className="truncate">{label}</span>}
                 {badge > 0 && <span className={cn("rounded-full bg-tile-butter px-1.5 text-[10px] font-semibold leading-4 text-tile-navy tabular-nums", compact ? "absolute top-0 right-0" : "ml-auto")}>{badge > 99 ? "99+" : badge}</span>}
               </Link>
@@ -87,12 +87,12 @@ export function Shell({ user, alerts, badges, children }: { user: User; alerts: 
 
   return (
     <div className="flex min-h-dvh bg-soft">
-      <aside className={cn("sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-line bg-white lg:flex", collapsed ? "w-[72px]" : "w-[234px] xl:w-[248px]")}>
-        <div className={cn("flex shrink-0 items-center gap-2", collapsed ? "flex-col px-2 py-3" : "justify-between px-4 py-4")}>
+      <aside className={cn("sticky top-0 hidden h-dvh shrink-0 flex-col bg-tile-navy lg:flex", collapsed ? "w-[72px]" : "w-[234px] xl:w-[248px]")}>
+        <div className={cn("mb-2 flex shrink-0 items-center gap-2", collapsed ? "flex-col px-2 py-3" : "justify-between px-4 py-4")}>
           <Link href="/" aria-label="Makerbangla home" className="min-w-0">
             {collapsed ? <Image src="/brand/mark.png" alt="" width={256} height={256} className="size-8" /> : <Image src="/brand/logo.png" alt="Makerbangla" width={416} height={144} sizes="104px" className="h-9 w-auto" />}
           </Link>
-          <button type="button" onClick={toggleSidebar} aria-label={collapsed ? "Expand navigation" : "Collapse navigation"} aria-expanded={!collapsed} className={control}>
+          <button type="button" onClick={toggleSidebar} aria-label={collapsed ? "Expand navigation" : "Collapse navigation"} aria-expanded={!collapsed} className="grid size-9 place-items-center rounded-lg text-white/85 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-tile-yellow">
             <Icon name={collapsed ? "panel-left-open" : "panel-left-close"} className="size-4" />
           </button>
         </div>
@@ -108,11 +108,11 @@ export function Shell({ user, alerts, badges, children }: { user: User; alerts: 
               </Dialog.Trigger>
               <Dialog.Portal>
                 <Dialog.Backdrop className="fixed inset-0 z-50 bg-tile-midnight/35" />
-                <Dialog.Popup className="fixed inset-y-0 left-0 z-[51] flex w-[min(18rem,90vw)] flex-col border-r border-line bg-white shadow-xl">
+                <Dialog.Popup className="fixed inset-y-0 left-0 z-[51] flex w-[min(18rem,90vw)] flex-col bg-tile-navy shadow-xl">
                   <Dialog.Title className="sr-only">Dashboard navigation</Dialog.Title>
                   <div className="flex shrink-0 items-center justify-between px-4 py-3">
                     <Image src="/brand/logo.png" alt="Makerbangla" width={416} height={144} sizes="104px" className="h-9 w-auto" />
-                    <Dialog.Close aria-label="Close navigation" className={control}><X aria-hidden className="size-5" /></Dialog.Close>
+                    <Dialog.Close aria-label="Close navigation" className="grid size-9 place-items-center rounded-lg text-white/85 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-tile-yellow"><X aria-hidden className="size-5" /></Dialog.Close>
                   </div>
                   {navigation(false, () => setDrawerPath(null))}
                 </Dialog.Popup>
@@ -138,6 +138,7 @@ export function Shell({ user, alerts, badges, children }: { user: User; alerts: 
               <Menu.Portal>
                 <Menu.Positioner sideOffset={8} align="end" className="z-50">
                   <Menu.Popup className="w-52 rounded-xl bg-white p-1.5 shadow-lg ring-1 ring-line">
+                    <p className="border-b border-line px-3 py-2 text-xs font-semibold text-subtle">{user.role === "admin" ? "Superadmin access" : allowed(user, "taskAssignment") ? "Task assignment enabled" : "Employee access"}</p>
                     <Menu.Item render={<Link href="/dashboard/settings" />} className={menuItem}><Icon name="settings" className="size-4" /> Profile settings</Menu.Item>
                     <Menu.Item render={<Link href="/" />} className={menuItem}><Icon name="square-arrow-right" className="size-4" /> View store</Menu.Item>
                     <Menu.Item onClick={() => signOut()} className={cn(menuItem, "text-sale")}><Icon name="logout" className="size-4" /> Sign out</Menu.Item>

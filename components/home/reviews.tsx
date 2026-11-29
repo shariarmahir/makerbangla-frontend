@@ -25,8 +25,8 @@ export async function Reviews() {
   if (!cards.length) return null;
 
   return (
-    <section data-ruler-label="Reviews" id="reviews" aria-labelledby="reviews-title" className="scroll-mt-32 overflow-hidden bg-soft pt-14 pb-4 sm:pt-20 sm:pb-6">
-      <header className="container-x mb-10 sm:mb-12">
+    <section data-ruler-label="Reviews" id="reviews" aria-labelledby="reviews-title" className="section-y scroll-mt-32 overflow-hidden bg-soft/60">
+      <header className="container-x mb-6 sm:mb-8">
         <h2 id="reviews-title" className="text-[clamp(2rem,4.2vw,3.1rem)] leading-tight font-black tracking-[-0.03em] text-ink">
           Real words. <span className="text-brand">Real builds.</span>
         </h2>

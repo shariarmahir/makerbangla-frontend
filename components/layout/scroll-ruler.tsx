@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Search, Sparkles } from "lucide-react";
 import { smoothScroller } from "./smooth-scroll";
 
 /**
@@ -19,8 +18,8 @@ const MARKS = Array.from({ length: 101 }, (_, i) => i);
 const DIGITS = Array.from({ length: 10 }, (_, i) => i);
 const BOTTOM = 18; // rail inset at the bottom (px)
 const BASE = 32; // label glyphs are laid out at 32 px and scaled
-const SMALL = 0.40625; // 13 px stacked / map labels
-const LARGE = 0.65625; // 21 px current section
+const SMALL = 0.4375; // 14 px stacked / map labels
+const LARGE = 0.75; // 24 px current section
 const STEP = 18; // stack line pitch (px)
 const MIN_GAP = 18; // minimum label spacing on the map (px)
 const SEARCH = 36; // AI search button size (px)
@@ -257,17 +256,31 @@ export function ScrollRuler() {
       const header = document.querySelector<HTMLElement>("header.sticky");
       top = Math.max(18, (header?.getBoundingClientRect().bottom ?? 0) + 14);
       let avoid = 0;
+      let searchTop = top;
+      const headerBottom = top - 14;
       document.querySelectorAll<HTMLElement>("[data-ruler-avoid]").forEach((a) => {
         const r = a.getBoundingClientRect();
         if (r.bottom > top && r.top < vh) avoid = Math.max(avoid, r.bottom + 14);
+        // Sit on the band's own centre line (level with its GO button) while it shows below the header;
+        // as the band slides under the header, stay just below the header instead of overlapping it.
+        if (r.bottom - headerBottom >= SEARCH && r.top < vh) {
+          // Narrow screens: the band's last control (GO) reaches under the icon — drop just below the band instead.
+          const controls = a.querySelectorAll<HTMLElement>("button, [data-variant]");
+          const lastRight = controls.length ? controls[controls.length - 1].getBoundingClientRect().right : 0;
+          const searchLeft = vw - rail.offsetWidth - 12 - SEARCH;
+          searchTop = lastRight > searchLeft - 8 ? r.bottom + 10 : Math.max(headerBottom + 4, (r.top + r.bottom - SEARCH) / 2);
+          if (lastRight > searchLeft - 8) avoid = Math.max(avoid, searchTop + SEARCH + 12);
+        }
       });
-      labelTop = Math.max(top + SEARCH + 12, avoid);
+      labelTop = Math.max(searchTop + SEARCH + 12, avoid);
       const railH = vh - top - BOTTOM;
       const max = Math.max(1, docH - vh);
       const y = Math.min(max, Math.max(0, window.scrollY));
       const p = y / max;
       let current = -1;
       secs.current.forEach((sec, i) => { if (sec.el.getBoundingClientRect().top <= vh * 0.35) current = i; });
+      // On short screens the first section can start below the 35 % line: at the top it is still the current one.
+      if (current < 0 && secs.current.length) current = 0;
       const map = el.dataset.map === "true";
 
       // … then writes.
@@ -288,7 +301,7 @@ export function ScrollRuler() {
         });
       }
 
-      el.style.setProperty("--search-top", `${top}px`);
+      el.style.setProperty("--search-top", `${searchTop.toFixed(1)}px`);
       const key = `${current}|${map}|${vw}|${vh}|${Math.round(top)}|${Math.round(labelTop)}|${docH}`;
       if (key !== lastKey && glyphs.length) {
         lastKey = key;
@@ -400,8 +413,11 @@ export function ScrollRuler() {
         className="ruler-search"
         title="Search products"
       >
-        <Search className="size-4" strokeWidth={2.6} />
-        <Sparkles className="ruler-search-spark" strokeWidth={2.4} />
+        {/* One bold, solid-colour magnifier (ring + round handle) */}
+        <svg viewBox="0 0 24 24" fill="none" className="ruler-search-icon" aria-hidden>
+          <circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" strokeWidth="3.2" />
+          <path d="M15.5 15.5 20 20" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" />
+        </svg>
       </button>
 
       {/* Section index: letters positioned individually (see tick()) */}

@@ -1,13 +1,14 @@
 "use server";
 
 import { hasBackend } from "@/lib/backend";
+import { updateTag } from "next/cache";
 
 import { z } from "zod";
 import { normalizeBdPhone } from "@/lib/order";
 import { deliveryOptions } from "@/lib/site";
 import { idOf, money, run, str, UserError, teamMutation, teamRequest } from "../action";
 import { log, mutate } from "../db";
-import { couriers, orderStatuses, type DashOrder, type OrderJournalEntry, type OrderStatus } from "../types";
+import { couriers, orderStatuses, type DashOrder, type OrderJournalEntry, type OrderRefund, type OrderStatus } from "../types";
 
 const byId = (db: { orders: DashOrder[] }, id: string) => {
   const o = db.orders.find((x) => x.id === id);
@@ -53,12 +54,18 @@ export async function approveOrders(input: { ids: string[] }) {
 }
 
 /** Owner decision: reject a new order, or cancel an open one, with a reason the team can see. */
-export async function cancelOrder(input: { id: string; reason: string }) {
-  if (hasBackend()) return teamMutation<null>(`/orders/${encodeURIComponent(input.id)}/cancel`, input, "POST");
-  return run("admin", z.object({ id: idOf, reason: str(200, 2, "Reason") }), input, ({ id, reason }, user) =>
+export async function cancelOrder(input: { id: string; reason: string; returned?: boolean }) {
+  if (hasBackend()) {
+    const result = await teamMutation<null>(`/orders/${encodeURIComponent(input.id)}/cancel`, input, "POST");
+    if (result.ok) updateTag("catalog");
+    return result;
+  }
+  return run("admin", z.object({ id: idOf, reason: str(200, 2, "Reason"), returned: z.boolean().optional() }), input, ({ id, reason, returned }, user) =>
     mutate((db) => {
       const o = byId(db, id);
       if (o.status === "delivered" || o.status === "cancelled") throw new UserError(`This order is already ${o.status}.`);
+      if (o.payments.length) throw new UserError("This order has a recorded payment and requires refund reconciliation.");
+      if (o.status === "shipped" && !returned) throw new UserError("Confirm the parcel is back in stock before cancelling.");
       const verb = o.status === "pending" ? "rejected" : "cancelled";
       o.cancelReason = reason;
       stamp(o, "cancelled", user.name, reason);
@@ -159,9 +166,17 @@ export async function addPayment(input: { id: string; amount: number; method: st
   );
 }
 
+export async function recordOrderRefund(orderId: string, input: Pick<OrderRefund, "id" | "amount" | "method" | "reference" | "reason">) {
+  return teamMutation<OrderRefund>(`/orders/${encodeURIComponent(orderId)}/refunds`, input, "POST");
+}
+
 /** Deleting changes the books, so only the super admin can do it. */
 export async function deleteOrders(input: { ids: string[] }) {
-  if (hasBackend()) return teamMutation<null>("/orders/delete", input, "POST");
+  if (hasBackend()) {
+    const result = await teamMutation<null>("/orders/delete", input, "POST");
+    if (result.ok) updateTag("catalog");
+    return result;
+  }
   return run("admin", z.object({ ids }), input, ({ ids }, user) =>
     mutate((db) => {
       if (db.orders.some((o) => ids.includes(o.id) && !o.sample && (o.status !== "pending" || o.payments.length))) throw new UserError("Approved and cancelled orders are retained in the order journal.");
@@ -204,7 +219,11 @@ const newOrder = z.object({
 
 /** Manual order or invoice (phone, WhatsApp, Facebook, walk-in): optional discount, payment taken now, hand-over. */
 export async function createOrder(input: unknown) {
-  if (hasBackend()) return teamMutation<string>("/orders", input, "POST");
+  if (hasBackend()) {
+    const result = await teamMutation<string>("/orders", input, "POST");
+    if (result.ok) updateTag("catalog");
+    return result;
+  }
   return run("orders", newOrder, input, (d, user) =>
     mutate((db) => {
       const delivery = deliveryOptions.find((x) => x.id === d.delivery)!;

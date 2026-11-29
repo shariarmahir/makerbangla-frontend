@@ -37,8 +37,10 @@ export function googleLink(n: Pick<Note, "title" | "date" | "time">) {
 /** Colourful month calendar with notes. Click a day to see, add, pin or remove its notes. */
 const eventLabel = { note: "Coordination note", reminder: "Reminder", meeting: "Meeting" };
 const fallsOn = (note: Note, date: string) => note.date === date || (note.kind === "reminder" && note.daily && note.date < date);
+type Deadline = { id: string; title: string; due: string };
+const dayLabel = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "short", timeZone: "UTC" });
 
-export function Calendar({ notes, today, owner, team, compact }: { notes: Note[]; today: string; owner: string; team?: { id: string; name: string }[]; compact?: boolean }) {
+export function Calendar({ notes, today, owner, team, deadlines = [], compact }: { notes: Note[]; today: string; owner: string; team?: { id: string; name: string }[]; deadlines?: Deadline[]; compact?: boolean }) {
   const [ty, tm] = today.split("-").map(Number);
   const [view, setView] = useState({ y: ty, m: tm - 1 });
   const [selected, setSelected] = useState(today);
@@ -50,13 +52,22 @@ export function Calendar({ notes, today, owner, team, compact }: { notes: Note[]
   const daysIn = new Date(Date.UTC(view.y, view.m + 1, 0)).getUTCDate();
   const cells = Array.from({ length: Math.ceil((first + daysIn) / 7) * 7 }, (_, i) => i - first + 1);
   const dayNotes = notes.filter((note) => fallsOn(note, selected)).sort((a, b) => (a.time ?? "").localeCompare(b.time ?? ""));
-  const step = (d: number) => setView((v) => ({ y: v.m + d < 0 ? v.y - 1 : v.m + d > 11 ? v.y + 1 : v.y, m: (v.m + d + 12) % 12 }));
+  const dayDeadlines = deadlines.filter((deadline) => deadline.due === selected);
+  const deadlineDays = new Set(deadlines.map((deadline) => deadline.due));
+
+  function step(delta: number) {
+    const next = new Date(Date.UTC(view.y, view.m + delta, 1));
+    const y = next.getUTCFullYear(), m = next.getUTCMonth();
+    setView({ y, m });
+    setSelected(keyOf(y, m, 1));
+  }
 
   return (
     <div>
       <div className="mb-3 flex items-center justify-between">
-        <p className="text-[14px] font-black text-ink">{new Date(Date.UTC(view.y, view.m, 1)).toLocaleString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" })}</p>
+        <p aria-live="polite" className="text-sm font-bold text-ink">{new Date(Date.UTC(view.y, view.m, 1)).toLocaleString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" })}</p>
         <div className="flex gap-1">
+          {selected !== today && <Btn size="sm" tone="ghost" onClick={() => { setView({ y: ty, m: tm - 1 }); setSelected(today); }}>Today</Btn>}
           <Btn size="icon" tone="soft" aria-label="Previous month" onClick={() => step(-1)}><Icon name="chevron-left" className="size-4" /></Btn>
           <Btn size="icon" tone="soft" aria-label="Next month" onClick={() => step(1)}><Icon name="chevron-right" className="size-4" /></Btn>
         </div>
@@ -67,12 +78,14 @@ export function Calendar({ notes, today, owner, team, compact }: { notes: Note[]
           if (d < 1 || d > daysIn) return <span key={i} />;
           const k = keyOf(view.y, view.m, d);
           const list = notes.filter((note) => fallsOn(note, k));
+          const hasDeadline = deadlineDays.has(k);
           return (
             <button
               key={i}
               onClick={() => setSelected(k)}
-              aria-label={`${k}${list.length ? `, ${list.length} note${list.length > 1 ? "s" : ""}` : ""}`}
+              aria-label={`${dayLabel.format(new Date(k + "T00:00:00Z"))}${list.length ? `, ${list.length} calendar events` : ""}${hasDeadline ? ", task deadlines" : ""}`}
               aria-pressed={selected === k}
+              aria-current={k === today ? "date" : undefined}
               className={cn(
                 "relative flex flex-col items-center justify-start gap-1 rounded-xl text-[12.5px] font-bold text-ink transition-colors",
                 compact ? "h-10 pt-1.5" : "h-14 pt-2",
@@ -80,8 +93,9 @@ export function Calendar({ notes, today, owner, team, compact }: { notes: Note[]
               )}
             >
               {d}
-              <span className="flex gap-0.5">
-                {list.slice(0, 3).map((n) => <span key={n.id} className={cn("size-1.5 rounded-full ring-1 ring-white/60", noteTone[n.color].split(" ")[0])} />)}
+              <span aria-hidden className="flex gap-0.5">
+                {list.length > 0 && <span className={cn("size-1.5 rounded-full", selected === k ? "bg-white" : "bg-brand-strong")} />}
+                {hasDeadline && <span className={cn("size-1.5 rounded-sm", selected === k ? "bg-tile-yellow" : "bg-tile-navy")} />}
               </span>
             </button>
           );
@@ -90,8 +104,8 @@ export function Calendar({ notes, today, owner, team, compact }: { notes: Note[]
 
       <div className="mt-4 border-t border-line pt-4">
         <div className="mb-2.5 flex items-center justify-between">
-          <p className="text-[12.5px] font-black text-ink">{new Date(`${selected}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}</p>
-          <Btn size="sm" tone="accent" aria-expanded={adding} onClick={() => setAdding((a) => !a)}><Icon name="plus" className="size-3.5" /> Add event</Btn>
+          <p className="text-sm font-bold text-ink">{dayLabel.format(new Date(selected + "T00:00:00Z"))}</p>
+          <Btn size="sm" tone="soft" aria-expanded={adding} onClick={() => setAdding((a) => !a)}>{adding ? "Cancel" : "Add event"}</Btn>
         </div>
         {adding && (
           <form
@@ -119,7 +133,7 @@ export function Calendar({ notes, today, owner, team, compact }: { notes: Note[]
               <legend className="sr-only">Colour</legend>
               {noteColors.map((c, i) => (
                 <label key={c} className="cursor-pointer">
-                  <input type="radio" name="color" value={c} defaultChecked={i === 0} className="peer sr-only" />
+                  <input type="radio" name="color" value={c} aria-label={c} defaultChecked={i === 0} className="peer sr-only" />
                   <span className={cn("block size-7 rounded-full ring-2 ring-transparent ring-offset-2 peer-checked:ring-tile-navy peer-focus-visible:ring-brand", noteTone[c].split(" ")[0])} title={c} />
                 </label>
               ))}
@@ -128,7 +142,13 @@ export function Calendar({ notes, today, owner, team, compact }: { notes: Note[]
           </form>
         )}
         <ul className="space-y-2">
-          {dayNotes.length === 0 && !adding && <li className="text-[12.5px] font-semibold text-subtle">No events for this day.</li>}
+          {dayNotes.length === 0 && dayDeadlines.length === 0 && !adding && <li className="rounded-lg bg-soft px-3 py-2.5 text-sm text-subtle">No events or deadlines.</li>}
+          {dayDeadlines.map((deadline) => (
+            <li key={deadline.id} className="flex items-start gap-2 rounded-xl border border-line bg-soft px-3 py-2">
+              <Icon name="clipboard-check" className="mt-0.5 size-4 shrink-0 text-tile-navy" />
+              <span className="min-w-0 break-words text-sm font-semibold text-ink"><span className="block text-xs font-normal text-subtle">Task due</span>{deadline.title}</span>
+            </li>
+          ))}
           {dayNotes.map((n) => (
             <li key={n.id} className={cn("flex items-center gap-2 rounded-xl px-3 py-2", noteTone[n.color])}>
               <span className="min-w-0 flex-1">

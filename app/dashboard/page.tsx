@@ -111,18 +111,24 @@ function AdminOverview({ db, user, now }: { db: OwnerOverview; user: User; now: 
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Operations overview" description={dateLabel.format(now)}>
-        <WorkspaceLink href="/dashboard/orders?tab=history">Order history</WorkspaceLink>
+      <header className="flex flex-wrap items-end justify-between gap-4 rounded-2xl bg-tile-navy p-5 text-white sm:p-7">
+        <div>
+          <p className="mb-1.5 text-xs font-semibold text-tile-yellow">{dateLabel.format(now)}</p>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-4xl">Operations overview</h1>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+        <Link href="/dashboard/orders?tab=history" className="inline-flex min-h-10 items-center rounded-lg border border-white/35 px-3.5 text-sm font-semibold hover:bg-white/10">Order journal</Link>
         <Link href="/dashboard/invoices?new=1" className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-tile-yellow px-3.5 text-sm font-bold text-tile-navy hover:bg-tile-butter">
           <Icon name="plus" className="size-4" /> Create invoice
         </Link>
-      </PageHeader>
+        </div>
+      </header>
 
       <OverviewMetrics entries={[
         { label: "Cash collected", value: bdt(cash), detail: "This month", href: "/dashboard/finance" },
         { label: "Outstanding invoices", value: bdt(receivable), detail: `${countLabel.format(invoices.length)} with a balance`, href: "/dashboard/invoices" },
         { label: "Low stock", value: countLabel.format(lowStock), detail: "Products with one to five units left", href: "/dashboard/products?stock=low" },
-        { label: "Task reviews", value: countLabel.format(reviews), detail: "Submissions awaiting a decision", href: "/dashboard/tasks" },
+        { label: "Task reviews", value: countLabel.format(reviews), detail: "Submissions awaiting a decision", href: "/dashboard/tasks?status=review#assignments" },
       ]} />
 
       <div className="grid gap-4 xl:grid-cols-[1.25fr_1fr]">
@@ -235,7 +241,7 @@ function StaffHome({ db, user, now }: { db: StaffOverview; user: User; now: numb
       <OverviewMetrics entries={[
         { label: "Open tasks", value: countLabel.format(active.length), detail: "Assigned to you", href: "/dashboard/tasks" },
         { label: "Due today", value: countLabel.format(deadlines.filter((task) => task.due === today).length), detail: overdue ? `${overdue} overdue` : "No overdue tasks", href: "/dashboard/tasks" },
-        { label: "In review", value: countLabel.format(active.filter((task) => task.status === "review").length), detail: "Submitted for approval", href: "/dashboard/tasks" },
+        { label: "In review", value: countLabel.format(active.filter((task) => task.status === "review").length), detail: "Submitted for approval", href: "/dashboard/tasks?status=review#assignments" },
         { label: "Completed", value: countLabel.format(assigned.filter((task) => task.status === "done").length), detail: "Finished assignments", href: "/dashboard/tasks" },
       ]} />
       <div className="grid gap-4 xl:grid-cols-2">
