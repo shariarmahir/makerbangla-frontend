@@ -7,6 +7,7 @@ import { productVisual } from "@/lib/catalog";
 import { initialProfile, readProfile, subscribeProfile } from "@/lib/circuit-forge/session";
 
 const root = "/learn/engineering-lab";
+const subscribeToPreview = () => () => {};
 const levels = [
   { title: "Sensors", description: "Measure how light changes current.", id: "light-sensor", href: `${root}/play/light-sensor`, image: "/images/learning/circuit-photoresistor.webp", tone: "bg-amber-100" },
   { title: "Processor logic", description: "Route a signal through logic blocks.", id: "circuit-cube", href: `${root}/circuit-cube`, image: productVisual("digital-logic-trainer").src, tone: "bg-violet-100" },
@@ -22,9 +23,9 @@ const hardware = [
   { title: "NVIDIA Jetson", detail: "Plan a camera experiment for an edge AI developer kit.", href: "/learn/recipes/create?template=jetson", slug: null },
 ] as const;
 
-export function LearningPath() {
-  const profile = useSyncExternalStore(subscribeProfile, readProfile, initialProfile);
-  const next = levels.findIndex(({ id }) => !Object.hasOwn(profile, id));
+export function LearningPath({ showProgress = false }: { showProgress?: boolean }) {
+  const profile = useSyncExternalStore(showProgress ? subscribeProfile : subscribeToPreview, showProgress ? readProfile : initialProfile, initialProfile);
+  const next = showProgress ? levels.findIndex(({ id }) => !Object.hasOwn(profile, id)) : -1;
   return (
     <section id="learning-levels" aria-labelledby="forge-levels" className="mt-10 scroll-mt-32 rounded-[28px] border border-line bg-soft/60 p-5 sm:mt-14 sm:p-8">
       <h2 id="forge-levels" className="text-3xl font-black tracking-tight text-ink sm:text-4xl">Your learning path</h2>

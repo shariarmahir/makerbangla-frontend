@@ -1,5 +1,6 @@
 import type { Department } from "@/lib/data/catalog";
-import { labGuides, type Recipe } from "@/lib/data/learning";
+import type { Recipe } from "@/lib/data/learning";
+import { labGuides } from "@/lib/data/lab-guides";
 import type { ToneName } from "@/lib/tones";
 
 export const recipeTopics = ["Circuits", "Robotics", "Sensors & IoT", "Digital logic"] as const;

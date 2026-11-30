@@ -35,7 +35,7 @@ export default function RecipesPage() {
       <div id="recipe-library" className="scroll-mt-36"><RecipeLibrary recipes={library} /></div>
       <section aria-label="Practise circuit basics" className="mt-10 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-soft p-5 sm:p-6">
         <p className="font-semibold text-ink-2">New to a breadboard? Try an interactive LED circuit before you build your first project.</p>
-        <Link href="/learn/engineering-lab" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-tile-midnight px-4 text-sm font-bold text-white hover:bg-brand-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-strong">
+        <Link href="/learn/engineering-lab/play/light-the-led" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-tile-midnight px-4 text-sm font-bold text-white hover:bg-brand-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-strong">
           <CircuitBoard aria-hidden className="size-4" /> Play CircuitForge
         </Link>
       </section>

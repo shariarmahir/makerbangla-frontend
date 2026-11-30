@@ -28,3 +28,10 @@ export function learningDestination(value: string | string[] | undefined) {
 export function memberAccessPath(path: "/account" | "/account/signup", next?: string) {
   return next ? `${path}?${new URLSearchParams({ next })}` : path;
 }
+
+export type LearningFeature = "build" | "join" | "register" | "share";
+export type LearningSearchParams = Promise<{ feature?: string | string[] }>;
+
+export function learningFeaturePath(path: string, feature: LearningFeature) {
+  return `${path}?feature=${feature}`;
+}

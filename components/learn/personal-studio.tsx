@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState, useSyncExternalStore, type FormEvent } from "react";
 import { BuildSession } from "@/components/circuit-forge/progress-toolbar";
 import { removeProjectCircuit } from "@/components/circuit-forge/workbench-store";
-import { labGuides } from "@/lib/data/learning";
+import { labGuides } from "@/lib/data/lab-guides";
 import { projectTemplates } from "@/lib/circuit-forge/project-templates";
 import { getProduct } from "@/lib/catalog";
 import { EquipmentReference } from "./equipment-reference";

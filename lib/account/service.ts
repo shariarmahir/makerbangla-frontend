@@ -1,9 +1,10 @@
 import "server-only";
 import { cache } from "react";
 import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { clientIp } from "@/lib/rate-limit";
-import { engineeringPaths, type EngineeringPath, type MemberProfile } from "./profile";
+import { engineeringPaths, memberAccessPath, type EngineeringPath, type MemberProfile } from "./profile";
 
 const secure = process.env.NODE_ENV === "production";
 export const MEMBER_COOKIE_NAME = secure ? "__Host-mb_member" : "mb_member";
@@ -60,6 +61,12 @@ export async function readMemberSession(token: string | undefined): Promise<Memb
 }
 
 export const getMember = cache(async () => readMemberSession(await currentToken()));
+
+export async function requireLearningMember(next: string) {
+  const member = await getMember();
+  if (!member) redirect(memberAccessPath("/account", next));
+  return member;
+}
 
 export async function authenticateMember(mode: "sign-in" | "sign-up", body: object) {
   const result = await requestAccount(mode, sessionSchema, { body });

@@ -108,8 +108,6 @@ export type Competition = {
   recognition?: string;
   summary: string;
   eligibility: string;
-  nextStep: string;
-  source: `https://${string}`;
 };
 
 export const competitions: readonly Competition[] = [
@@ -129,8 +127,6 @@ export const competitions: readonly Competition[] = [
     recognition: "Cash prizes for the top three teams",
     summary: "Develop a practical engineering solution for inclusive mobility, cleaner transport or resilient urban systems.",
     eligibility: "Teams of 3–5. Each team needs an engineering student or engineer under 30 as its lead. Check the organizer’s rules for members under 18.",
-    nextStep: "Review the four briefs, register as an individual, then form your team and submit your proposal, recorded presentation and team photo.",
-    source: "https://worldengineeringday.net/hackathon/",
   },
   {
     slug: "cie-global-student-challenge-2027",
@@ -148,8 +144,6 @@ export const competitions: readonly Competition[] = [
     recognition: "CIE prizes and certificates for award recipients",
     summary: "Use AI-assisted visualisation to explain a scientific, architectural or design idea about light.",
     eligibility: "Currently enrolled undergraduate, master’s and doctoral students in any discipline. Enter individually or with up to six students.",
-    nextStep: "Read the official announcement and prepare a written submission and a 1–3 minute video. The organizer may close the portal early if it reaches capacity.",
-    source: "https://www.cie.co.at/news/cie-global-student-challenge-2027",
   },
   {
     slug: "bangladesh-physics-olympiad-2027",
@@ -163,8 +157,6 @@ export const competitions: readonly Competition[] = [
     timing: "17th edition • regional and national rounds",
     summary: "Test your physics problem-solving skills through one of four grade-based categories.",
     eligibility: "Grades 5–12 or equivalent. The organizer lists the group for each grade and requirements for the national round.",
-    nextStep: "Check the official notice for your regional round and the national-round instructions if you have qualified.",
-    source: "https://www.bdpho.org/",
   },
   {
     slug: "blue-ai-challenge-2026-27",
@@ -181,8 +173,6 @@ export const competitions: readonly Competition[] = [
     recognition: "Participation certificates and awards for top teams",
     summary: "Develop a solution that uses AI to address a problem in Bangladesh’s maritime sector.",
     eligibility: "The announcement invites students across departments to enter in teams of 3–5. Confirm institutional eligibility with the organizer.",
-    nextStep: "Review the official announcement for the venue, challenge topics and eligibility.",
-    source: "https://bmu.edu.bd/news-events/103",
   },
   {
     slug: "wro-international-final-2026",
@@ -198,8 +188,6 @@ export const competitions: readonly Competition[] = [
     recognition: "Category awards and a Future Innovators award",
     summary: "Follow qualified student teams as they tackle robotics challenges at the international final.",
     eligibility: "Qualification takes place through national WRO organizers. Age and category rules vary by challenge.",
-    nextStep: "See the international schedule and contact the national organizer about qualifying in a future edition.",
-    source: "https://wro-association.org/wro-international-final-2026/",
   },
   {
     slug: "nextgen-bd-engineering-tomorrow-2026",
@@ -216,8 +204,6 @@ export const competitions: readonly Competition[] = [
     recognition: "Team prizes announced by Green University",
     summary: "Present a working science or engineering prototype, or develop a poster proposal for affordable clean energy.",
     eligibility: "Higher-secondary students. The 2026 edition was open to teams of 2–4.",
-    nextStep: "Read the department’s event notice for the venue, contest segments and edition updates.",
-    source: "https://eee.green.edu.bd/events/nextgen-bd-engineering-tomorrow-v20",
   },
   {
     slug: "formula-student-2027",
@@ -232,8 +218,6 @@ export const competitions: readonly Competition[] = [
     recognition: "Competition awards and results",
     summary: "Design a single-seater race car and defend the engineering decisions behind it.",
     eligibility: "University engineering teams. Selection in the UK competition is based on the submitted design concept.",
-    nextStep: "Check the rulebook and key dates, create your team account and prepare a Design Concept Specification for your chosen class.",
-    source: "https://www.imeche.org/events/formula-student/team-information/team-registration",
   },
   {
     slug: "nasa-space-apps-2026",
@@ -249,8 +233,6 @@ export const competitions: readonly Competition[] = [
     recognition: "Global judging and awards",
     summary: "Use open space and Earth data to build a solution with an interdisciplinary team.",
     eligibility: "Open to all ages and experience levels. A parent or legal guardian registers and accompanies anyone under 18.",
-    nextStep: "Browse the 2026 projects and challenges for inspiration, and watch the organizer for the next edition.",
-    source: "https://www.spaceappschallenge.org/2026/",
   },
   {
     slug: "bangladesh-robot-olympiad-2026",
@@ -266,8 +248,6 @@ export const competitions: readonly Competition[] = [
     recognition: "International Robot Olympiad selection pathway",
     summary: "Explore Bangladesh’s national selection event for robot design, physical computing and robotics problem-solving.",
     eligibility: "School and college students through grade 12. The 2026 edition had individual and team categories.",
-    nextStep: "Check the organizer’s event portal for future notices and use the previous categories to plan your team’s practice.",
-    source: "https://reg.bdro.org/",
   },
 ];
 

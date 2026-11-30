@@ -4,9 +4,9 @@ import { Clock3, Mail, UsersRound } from "lucide-react";
 import { Suspense } from "react";
 import { ProductVisual } from "@/components/product/product-visual";
 import { LearningHero } from "@/components/learn/learning-hero";
-import { ShareLinks } from "@/components/learn/challenges/share-links";
 import { LearningNav } from "@/components/learn/navigation";
-import { MagicLink } from "@/components/ui/magic-button";
+import { MagicAnchor, MagicLink } from "@/components/ui/magic-button";
+import { learningFeaturePath } from "@/lib/account/profile";
 import { teamChallengePath } from "@/lib/challenges/catalog";
 import { listPublishedChallenges } from "@/lib/challenges/published";
 import { site } from "@/lib/site";
@@ -50,9 +50,9 @@ async function PublishedChallengeCards() {
             {challenge.rewards && <p className="mt-1 text-sm text-ink-2"><strong>Rewards</strong> {challenge.rewards}</p>}
             <div className="mt-5 flex flex-wrap gap-2.5 border-t border-line pt-5">
               <MagicLink href={teamChallengePath(challenge.slug)} variant="accent" aria-label={`Details for ${challenge.title}`}>Details</MagicLink>
-              <MagicLink href={`${teamChallengePath(challenge.slug)}#join`} variant="accent" aria-label={`Join ${challenge.title}`}>Join challenge</MagicLink>
+              <MagicAnchor href={`${learningFeaturePath(teamChallengePath(challenge.slug), "join")}#join`} variant="accent" aria-label={`Join ${challenge.title}`}>Join challenge</MagicAnchor>
             </div>
-            <ShareLinks title={challenge.title} path={teamChallengePath(challenge.slug)} className="mt-3 self-end" />
+            <a href={`${learningFeaturePath(teamChallengePath(challenge.slug), "share")}#share`} aria-label={`Share ${challenge.title}`} className="mt-2 inline-flex min-h-11 items-center self-end px-1 text-sm font-bold text-brand-strong hover:underline">Share challenge</a>
           </div>
         </li>
       ))}

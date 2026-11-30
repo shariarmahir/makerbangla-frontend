@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { CalendarDays, Globe2, GraduationCap, Mail, MapPin, Search, Trophy } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
+import { learningFeaturePath } from "@/lib/account/profile";
 import {
   audiences,
   canShareCompetition,
   competitionPath,
-  competitions,
   competitionStatus,
   competitionStatuses,
   entryTypes,
@@ -16,7 +16,6 @@ import {
 } from "@/lib/challenges/catalog";
 import { site } from "@/lib/site";
 import { cn } from "@/lib/utils";
-import { ShareLinks } from "./share-links";
 
 const minute = 60_000;
 const getCurrentMinute = () => Math.floor(Date.now() / minute) * minute;
@@ -82,16 +81,16 @@ function CompetitionCard({ competition, now }: { competition: Competition; now: 
           Event details
         </Link>
       </div>
-      {canShareCompetition(competition.slug) && <ShareLinks title={competition.title} path={competitionPath(competition.slug)} className="mt-2 self-end" />}
+      {canShareCompetition(competition.slug) && <a href={`${learningFeaturePath(competitionPath(competition.slug), "share")}#share`} aria-label={`Share ${competition.title}`} className="mt-2 inline-flex min-h-11 items-center self-end px-1 text-sm font-bold text-brand-strong hover:underline">Share event</a>}
     </li>
   );
 }
 
-export function CompetitionDirectory() {
+export function CompetitionDirectory({ items }: { items: readonly Competition[] }) {
   const [filters, setFilters] = useState(initialFilters);
   const now = useSyncExternalStore<number | null>(subscribeToMinute, getCurrentMinute, getInitialMinute);
   const query = filters.query.trim().toLowerCase();
-  const matches = competitions.filter((competition) => (
+  const matches = items.filter((competition) => (
     (!query || `${competition.title} ${competition.organizer} ${competition.category}`.toLowerCase().includes(query))
     && (!filters.scope || competition.scope === filters.scope)
     && (!filters.audience || competition.audiences.some((audience) => audience === filters.audience))

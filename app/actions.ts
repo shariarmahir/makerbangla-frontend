@@ -1,6 +1,8 @@
 "use server";
 
 import { headers } from "next/headers";
+import { getMember } from "@/lib/account/service";
+import { findPublishedChallenge } from "@/lib/challenges/published";
 import { mutate, readDb, uid } from "@/lib/admin/db";
 import { contactTopics } from "@/lib/admin/types";
 import { clientIp, limiter } from "@/lib/rate-limit";
@@ -48,11 +50,25 @@ export async function subscribe(_: SubscribeState, form: FormData): Promise<Subs
 export type ContactState = { ok: boolean; message: string; fields?: Record<string, string> } | null;
 
 /** Website contact form → dashboard Inbox (waits for approval). 5 messages per IP per 10 minutes. */
+export async function sendChallengeJoin(slug: string, _: ContactState, form: FormData): Promise<ContactState> {
+  if (!await getMember()) return { ok: false, message: "Sign in again to send a challenge request." };
+  if (!/^[a-z0-9-]{1,90}$/.test(slug)) return { ok: false, message: "This challenge is unavailable." };
+  const challenge = await findPublishedChallenge(slug);
+  if (!challenge) return { ok: false, message: "This challenge is unavailable." };
+  return saveContact(form, challenge.title);
+}
+
 export async function sendContact(_: ContactState, form: FormData): Promise<ContactState> {
+  return saveContact(form);
+}
+
+async function saveContact(form: FormData, challengeTitle?: string): Promise<ContactState> {
   const get = (k: string, max: number) => String(form.get(k) ?? "").trim().slice(0, max);
   const fields = { name: get("name", 80), email: get("email", 254).toLowerCase(), phone: get("phone", 20), topic: get("topic", 40), message: get("message", 2000) };
+  const prefix = challengeTitle ? `Challenge request: ${challengeTitle}\n\n` : "";
+  const message = prefix + fields.message.slice(0, 2000 - prefix.length);
   if (hasBackend()) {
-    const result = await backendRequest<{ message: string }>("/contact", { body: { ...fields, company: String(form.get("company") ?? "") } });
+    const result = await backendRequest<{ message: string }>("/contact", { body: { ...fields, message, company: String(form.get("company") ?? "") } });
     return result.ok ? { ok: true, message: result.data.message } : { ok: false, message: result.error, fields };
   }
   if (process.env.NODE_ENV === "production") return { ok: false, message: "Contact is temporarily unavailable. Please call or WhatsApp us.", fields };
@@ -74,7 +90,7 @@ export async function sendContact(_: ContactState, form: FormData): Promise<Cont
   contactHits.take(ip, now);
 
   await mutate((db) => {
-    db.contacts.unshift({ id: uid("c"), createdAt: new Date().toISOString(), name: fields.name, email: fields.email, ...(fields.phone ? { phone: fields.phone } : {}), topic, message: fields.message, status: "new", replies: [] });
+    db.contacts.unshift({ id: uid("c"), createdAt: new Date().toISOString(), name: fields.name, email: fields.email, ...(fields.phone ? { phone: fields.phone } : {}), topic, message, status: "new", replies: [] });
     db.contacts.length = Math.min(db.contacts.length, 2000);
   });
   return { ok: true, message: "Thanks! Your message is with our team — we usually reply within a working day." };

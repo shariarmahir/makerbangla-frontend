@@ -9,8 +9,12 @@ import { cn } from "@/lib/utils";
 
 const field = "h-12 w-full rounded-xl bg-soft px-4 text-[14px] font-semibold text-ink ring-1 ring-line outline-none transition-shadow placeholder:font-medium placeholder:text-subtle/70 focus:bg-white focus:ring-2 focus:ring-brand";
 
-export function ContactForm({ initialMessage, submitLabel = "Send message" }: { initialMessage?: string; submitLabel?: string } = {}) {
-  const [state, action, pending] = useActionState<ContactState, FormData>(sendContact, null);
+export function ContactForm({ initialMessage, submitLabel = "Send message", submitAction = sendContact }: {
+  initialMessage?: string;
+  submitLabel?: string;
+  submitAction?: typeof sendContact;
+} = {}) {
+  const [state, action, pending] = useActionState<ContactState, FormData>(submitAction, null);
   if (state?.ok)
     return (
       <div role="status" className="grid place-items-center gap-3 rounded-[22px] bg-tile-sky/40 p-10 text-center">

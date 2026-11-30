@@ -3,15 +3,15 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { BookOpen, CircuitBoard, Clock, Package, ShieldAlert, Target } from "lucide-react";
-import { JsonLd } from "@/components/json-ld";
 import { LearningBreadcrumb, LearningNav } from "@/components/learn/navigation";
+import { learningFeaturePath } from "@/lib/account/profile";
+import { requireLearningMember } from "@/lib/account/service";
 import { AddAllToCart } from "@/components/product/product-actions";
 import { Price } from "@/components/product/product-card";
 import { ProductVisual } from "@/components/product/product-visual";
 import { getProduct, toRef } from "@/lib/catalog";
 import { getRecipe, recipes } from "@/lib/data/learning";
 import { recipeTopic } from "@/lib/learning-hub/content";
-import { site } from "@/lib/site";
 import { categoryTone, levelTone, tones } from "@/lib/tones";
 import { bdt, cn } from "@/lib/utils";
 
@@ -24,33 +24,24 @@ export async function generateMetadata({ params }: PageProps<"/learn/[slug]">): 
   if (!r) return {};
   return {
     title: `${r.title} — Circuit Recipe`,
-    description: `${r.outcome} ${r.level}, about ${r.hours} hours. Full parts list and step-by-step guide.`,
+    description: `${r.outcome} ${r.level}, about ${r.hours} hours. Preview the parts list and sign in to open the build guide.`,
     alternates: { canonical: `/learn/${r.slug}` },
     openGraph: { title: r.title, description: r.outcome, url: `/learn/${r.slug}` },
   };
 }
 
-async function Recipe({ params }: Pick<PageProps<"/learn/[slug]">, "params">) {
+async function Recipe({ params, searchParams }: PageProps<"/learn/[slug]">) {
   const r = getRecipe((await params).slug);
   if (!r) notFound();
+  const buildPath = learningFeaturePath(`/learn/${r.slug}`, "build");
+  const building = (await searchParams).feature === "build";
+  if (building) await requireLearningMember(buildPath);
   const parts = r.parts.map(getProduct).filter((p) => p !== undefined);
   const cost = parts.reduce((n, p) => n + p.price, 0);
   const next = recipes[(recipes.indexOf(r) + 1) % recipes.length];
 
   return (
     <>
-      <JsonLd
-        data={{
-          "@context": "https://schema.org",
-          "@type": "HowTo",
-          name: r.title,
-          description: r.outcome,
-          totalTime: `PT${r.hours}H`,
-          supply: parts.map((p) => ({ "@type": "HowToSupply", name: p.name })),
-          step: r.steps.map((text, i) => ({ "@type": "HowToStep", position: i + 1, text })),
-          publisher: { "@type": "Organization", name: site.name },
-        }}
-      />
       <LearningBreadcrumb trail={[{ title: "Circuit recipes", href: "/learn/recipes" }, { title: r.title }]} />
 
       <header className="grid overflow-hidden rounded-[26px] border border-line bg-soft md:grid-cols-[1.35fr_1fr]">
@@ -67,7 +58,7 @@ async function Recipe({ params }: Pick<PageProps<"/learn/[slug]">, "params">) {
             <li className="flex items-center gap-1.5"><Target aria-hidden className="size-4 text-brand-strong" /> {r.steps.length} steps</li>
           </ul>
           <div className="mt-5 flex flex-wrap items-start gap-2.5">
-            <a href="#steps" className="inline-flex min-h-11 items-center rounded-xl bg-tile-midnight px-4 text-sm font-bold text-white hover:bg-brand-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-strong">Start building</a>
+            <a href={building ? "#steps" : `${buildPath}#steps`} className="inline-flex min-h-11 items-center rounded-xl bg-tile-midnight px-4 text-sm font-bold text-white hover:bg-brand-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-strong">Start building</a>
             <a href="#parts" className="inline-flex min-h-11 items-center rounded-xl border border-line bg-white px-4 text-sm font-bold text-brand-strong hover:border-brand focus-visible:outline-2 focus-visible:outline-brand-strong">See parts</a>
           </div>
         </div>
@@ -85,14 +76,14 @@ async function Recipe({ params }: Pick<PageProps<"/learn/[slug]">, "params">) {
               <ShieldAlert aria-hidden className="mt-0.5 size-5 shrink-0" /> {r.safety}
             </p>
           )}
-          <ol className="mt-4 divide-y divide-line text-base text-ink-2">
+          {building ? <ol className="mt-4 divide-y divide-line text-base text-ink-2">
             {r.steps.map((step, index) => (
               <li key={step} className="flex items-start gap-3 py-4">
                 <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-lg bg-tile-sky/60 text-sm font-black text-brand-strong">{index + 1}</span>
                 <span className="pt-0.5 leading-relaxed">{step}</span>
               </li>
             ))}
-          </ol>
+          </ol> : <p className="mt-4 text-ink-2">A Makerbangla account gives you access to all {r.steps.length} build steps.</p>}
         </section>
 
         <aside id="parts" aria-labelledby="parts-title" className="scroll-mt-5 min-w-0 rounded-[22px] border border-line bg-soft/55 p-5 sm:p-6 lg:sticky lg:top-40">
@@ -114,24 +105,24 @@ async function Recipe({ params }: Pick<PageProps<"/learn/[slug]">, "params">) {
             <span className="font-bold">Parts total</span>
             <span className="text-[20px] font-black tabular-nums">{bdt(cost)}</span>
           </p>
-          <AddAllToCart products={parts.map(toRef)} className="mt-5 w-full" />
+          {building && <AddAllToCart products={parts.map(toRef)} className="mt-5 w-full" />}
         </aside>
       </div>
 
       <section aria-label="Continue learning" className="mt-8 grid gap-3 sm:grid-cols-2">
         <Link href={`/learn/${next.slug}`} className="flex min-h-20 items-center gap-3 rounded-xl border border-line bg-soft p-4 text-sm font-bold text-brand-strong hover:border-brand hover:underline focus-visible:outline-2 focus-visible:outline-brand-strong"><BookOpen aria-hidden className="size-5 shrink-0" /> Next recipe · {next.title}</Link>
-        <Link href="/learn/engineering-lab" className="flex min-h-20 items-center gap-3 rounded-xl border border-line bg-soft p-4 text-sm font-bold text-brand-strong hover:border-brand hover:underline focus-visible:outline-2 focus-visible:outline-brand-strong"><CircuitBoard aria-hidden className="size-5 shrink-0" /> Practise in CircuitForge</Link>
+        <Link href="/learn/engineering-lab/play/light-the-led" className="flex min-h-20 items-center gap-3 rounded-xl border border-line bg-soft p-4 text-sm font-bold text-brand-strong hover:border-brand hover:underline focus-visible:outline-2 focus-visible:outline-brand-strong"><CircuitBoard aria-hidden className="size-5 shrink-0" /> Practise in CircuitForge</Link>
       </section>
     </>
   );
 }
 
-export default function RecipePage({ params }: PageProps<"/learn/[slug]">) {
+export default function RecipePage({ params, searchParams }: PageProps<"/learn/[slug]">) {
   return (
     <div className="container-x pt-5 pb-16 sm:pt-8">
       <LearningNav active="recipes" />
       <Suspense fallback={<div aria-hidden className="h-64 rounded-[26px] bg-soft" />}>
-        <Recipe params={params} />
+        <Recipe params={params} searchParams={searchParams} />
       </Suspense>
     </div>
   );

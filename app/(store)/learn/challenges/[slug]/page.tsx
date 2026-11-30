@@ -6,7 +6,11 @@ import { Suspense } from "react";
 import { ProductVisual } from "@/components/product/product-visual";
 import { ContactForm } from "@/components/contact/contact-form";
 import { LearningBreadcrumb, LearningNav } from "@/components/learn/navigation";
-import { MagicLink } from "@/components/ui/magic-button";
+import { ShareLinks } from "@/components/learn/challenges/share-links";
+import { MagicAnchor } from "@/components/ui/magic-button";
+import { sendChallengeJoin } from "@/app/actions";
+import { learningFeaturePath } from "@/lib/account/profile";
+import { requireLearningMember } from "@/lib/account/service";
 import { getProduct, productVisual } from "@/lib/catalog";
 import { teamChallenges, teamChallengePath } from "@/lib/challenges/catalog";
 import { findPublishedChallenge } from "@/lib/challenges/published";
@@ -39,8 +43,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-async function ChallengeDetails({ params }: Pick<Props, "params">) {
+async function ChallengeDetails({ params, searchParams }: Props) {
   const challenge = await resolveChallenge(params);
+  const path = teamChallengePath(challenge.slug);
+  const joinPath = learningFeaturePath(path, "join");
+  const feature = (await searchParams).feature;
+  const joining = feature === "join";
+  const sharing = feature === "share";
+  if (joining || sharing) await requireLearningMember(learningFeaturePath(path, feature));
   const equipment = challenge.equipment.map(getProduct).filter((product) => product !== undefined);
   const subject = encodeURIComponent(`Team challenge inquiry — ${challenge.title}`);
   const body = encodeURIComponent(
@@ -60,7 +70,7 @@ async function ChallengeDetails({ params }: Pick<Props, "params">) {
             <li className="inline-flex items-center gap-2 rounded-full border border-line bg-white px-3 py-1.5"><UsersRound aria-hidden className="size-4 text-brand-strong" /> {challenge.teamSize}</li>
             <li className="inline-flex items-center gap-2 rounded-full border border-line bg-white px-3 py-1.5"><Clock3 aria-hidden className="size-4 text-brand-strong" /> {challenge.duration}</li>
           </ul>
-          <MagicLink href="#join" variant="accent" className="mt-6">Join challenge</MagicLink>
+          <MagicAnchor href={joining ? "#join" : `${joinPath}#join`} variant="accent" className="mt-6">Join challenge</MagicAnchor>
         </div>
         <div className={cn("relative isolate min-h-48 md:min-h-64", tones[challenge.tone].bg)}>
           <div aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_center,rgb(255_255_255/0.32),transparent_68%)]" />
@@ -78,7 +88,7 @@ async function ChallengeDetails({ params }: Pick<Props, "params">) {
               {challenge.rewards && <div><dt className="font-bold text-ink">Rewards</dt><dd className="mt-0.5 text-ink-2">{challenge.rewards}</dd></div>}
             </dl>
             <p className="mt-4 text-sm leading-relaxed text-ink-2">Makerbangla confirms availability and any fee before booking.</p>
-            <MagicLink href="#join" variant="accent" className="mt-5 w-full">Join challenge</MagicLink>
+            <MagicAnchor href={joining ? "#join" : `${joinPath}#join`} variant="accent" className="mt-5 w-full">Join challenge</MagicAnchor>
           </div>
         </aside>
 
@@ -121,24 +131,27 @@ async function ChallengeDetails({ params }: Pick<Props, "params">) {
           )}
         </div>
       </div>
-      <section id="join" aria-labelledby="join-title" className="grid scroll-mt-36 gap-6 rounded-[28px] border border-line bg-white p-5 sm:p-8 lg:grid-cols-[1fr_1.65fr] lg:gap-12">
+      {sharing && <div id="share" className="scroll-mt-36 rounded-2xl border border-line bg-soft p-5">
+        <ShareLinks title={challenge.title} path={path} />
+      </div>}
+      {joining && <section id="join" aria-labelledby="join-title" className="grid scroll-mt-36 gap-6 rounded-[28px] border border-line bg-white p-5 sm:p-8 lg:grid-cols-[1fr_1.65fr] lg:gap-12">
         <div>
           <h2 id="join-title" className="text-2xl font-black tracking-tight text-ink sm:text-3xl">Join {challenge.title}</h2>
           <p className="mt-3 max-w-sm text-base text-ink-2">Tell Makerbangla who’s on your team and when you’d like to take part. We’ll reply with availability and entry terms.</p>
           <a href={`mailto:${site.email}?subject=${subject}&body=${body}`} className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-brand-strong hover:underline"><Mail aria-hidden className="size-4" /> Email Makerbangla</a>
         </div>
-        <ContactForm initialMessage={`I'd like to join ${challenge.title}.\n\nTeam or institution:\nNumber of participants:\nPreferred dates:\n`} submitLabel="Send join request" />
-      </section>
+        <ContactForm initialMessage="Team or institution:\nNumber of participants:\nPreferred dates:\n" submitLabel="Send join request" submitAction={sendChallengeJoin.bind(null, challenge.slug)} />
+      </section>}
     </>
   );
 }
 
-export default function ChallengePage({ params }: Props) {
+export default function ChallengePage({ params, searchParams }: Props) {
   return (
     <div className="container-x pt-5 pb-16 sm:pt-8">
       <LearningNav active="challenges" />
       <Suspense fallback={<div aria-hidden className="h-80 rounded-[28px] bg-soft" />}>
-        <ChallengeDetails params={params} />
+        <ChallengeDetails params={params} searchParams={searchParams} />
       </Suspense>
     </div>
   );

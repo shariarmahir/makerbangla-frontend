@@ -1,9 +1,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
+import { Suspense } from "react";
 import { ProductVisual } from "@/components/product/product-visual";
 import { LearningHero } from "@/components/learn/learning-hero";
 import { missions } from "@/lib/circuit-forge/model";
+import { getMember } from "@/lib/account/service";
 import { PlayerStats } from "./progress-toolbar";
 import { LearningPath } from "./learning-path";
 
@@ -18,6 +20,19 @@ const images: Record<string, string> = {
 const path = "/learn/engineering-lab";
 const backgrounds = ["bg-tile-yellow", "bg-tile-sky", "bg-stage", "bg-tile-butter", "bg-tile-sky"];
 
+async function LearningProgress() {
+  const member = await getMember();
+  return (
+    <>
+      {member && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white px-4 py-3 sm:px-5">
+        <p className="text-sm font-semibold text-subtle">Progress saved on this device</p>
+        <PlayerStats />
+      </div>}
+      <LearningPath showProgress={Boolean(member)} />
+    </>
+  );
+}
+
 export function MissionLauncher() {
   return (
     <>
@@ -26,15 +41,10 @@ export function MissionLauncher() {
         description="Place components on an interactive breadboard, trace current and signals, and use wiring checks to debug your own designs."
         image="/images/learning/circuit-forge.webp"
         primary={{ href: path + "/create", label: "Create your own circuit" }}
-        secondary={{ href: "#learning-levels", label: "Play guided levels" }}
+        secondary={{ href: "#learning-levels", label: "Browse guided levels" }}
       />
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white px-4 py-3 sm:px-5">
-        <p className="text-sm font-semibold text-subtle">Progress saved on this device</p>
-        <PlayerStats />
-      </div>
-
-      <LearningPath />
+      <Suspense fallback={<LearningPath />}><LearningProgress /></Suspense>
 
       <section id="missions" aria-labelledby="mission-title" className="mt-12 scroll-mt-40 sm:mt-16">
         <h2 id="mission-title" className="text-3xl font-black tracking-tight text-ink sm:text-4xl">Choose a mission</h2>

@@ -1,6 +1,8 @@
 import type { MetadataRoute } from "next";
 import { articles } from "@/lib/data/articles";
 import { categories, products } from "@/lib/data/catalog";
+import { labGuides, recipes } from "@/lib/data/learning";
+import { competitionPath, competitions, teamChallengePath, teamChallenges } from "@/lib/challenges/catalog";
 import { brands } from "@/lib/catalog";
 import { site } from "@/lib/site";
 
@@ -10,6 +12,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: url("/"), changeFrequency: "daily", priority: 1 },
     { url: url("/shop"), changeFrequency: "daily", priority: 0.9 },
     { url: url("/brands"), changeFrequency: "weekly", priority: 0.7 },
+    ...["/learn", "/learn/engineering-lab", "/learn/recipes", "/learn/lab-guides", "/learn/challenges", "/learn/competitions"].map((path) => ({
+      url: url(path), changeFrequency: "weekly" as const, priority: 0.8,
+    })),
+    ...recipes.map(({ slug }) => ({ url: url(`/learn/${slug}`), changeFrequency: "monthly" as const })),
+    ...labGuides.map(({ department }) => ({ url: url(`/learn/lab-guides/${department.toLowerCase()}`), changeFrequency: "monthly" as const })),
+    ...teamChallenges.map(({ slug }) => ({ url: url(teamChallengePath(slug)), changeFrequency: "weekly" as const })),
+    ...competitions.map(({ slug }) => ({ url: url(competitionPath(slug)), changeFrequency: "weekly" as const })),
     { url: url("/blog"), changeFrequency: "weekly", priority: 0.7 },
     { url: url("/contact"), changeFrequency: "yearly", priority: 0.5 },
     { url: url("/track"), changeFrequency: "yearly", priority: 0.4 },

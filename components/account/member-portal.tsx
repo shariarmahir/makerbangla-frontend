@@ -21,7 +21,7 @@ export function MemberPortal({ create = false, next }: { create?: boolean; next?
           <MemberAccessTabs create={create} next={next} />
           <h1 className="text-[clamp(1.9rem,4vw,3.2rem)] leading-tight font-black tracking-tight text-ink">{create ? "Create your account" : "Sign in to Makerbangla"}</h1>
           <p className="mt-2 mb-6 text-sm leading-relaxed text-ink-2 sm:text-base">{next
-            ? create ? "Create your profile to continue to the Learning Hub." : "Sign in or create an account to continue to the Learning Hub."
+            ? create ? "Create your profile to use this Learning Hub feature." : "Sign in or create an account to use this Learning Hub feature."
             : create ? "Set up a Makerbangla profile for your studies, lab work, or engineering projects." : "Access your profile and get back to the Learning Hub or the shop."}</p>
           <MemberForm create={create} next={next} />
           <div className="mt-6 flex flex-wrap justify-between gap-x-4 gap-y-2 border-t border-line pt-4 text-sm font-bold text-brand-strong">
