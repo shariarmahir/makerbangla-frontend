@@ -7,6 +7,7 @@ import type { CatalogItem, DashOrder, Quote, Section, User } from "./types";
 import { backendRequest, hasBackend } from "@/lib/backend";
 import { SESSION_COOKIE } from "./session";
 import { readDb } from "./db";
+import { ownerSeat } from "@/lib/admin/super-admin";
 
 export type Result<T = null> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -41,7 +42,7 @@ export async function orderWorkspace() {
     orders: db.orders,
     quotes: db.quotes,
     products: db.products.filter((p) => p.active).map(({ slug, name, sku, price, stock }) => ({ slug, name, sku, price, stock })),
-    team: [{ id: "admin", name: db.profile.name, photo: db.profile.photo }, ...db.employees.filter((e) => e.active && e.access.includes("orders")).map(({ id, name, photo }) => ({ id, name, photo }))],
+    team: [ownerSeat(db), ...db.employees.filter((e) => e.active && e.access.includes("orders")).map(({ id, name, photo }) => ({ id, name, photo }))],
   };
 }
 

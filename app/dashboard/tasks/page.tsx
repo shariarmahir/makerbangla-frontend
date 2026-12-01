@@ -9,6 +9,7 @@ import { teamData } from "@/lib/admin/action";
 import type { Note, Task } from "@/lib/admin/types";
 import { hasBackend } from "@/lib/backend";
 import { dayKey, requestNow } from "@/lib/admin/metrics";
+import { ownerSeat } from "@/lib/admin/super-admin";
 
 export const metadata = { title: "Tasks & calendar" };
 type TaskPerson = { id: string; name: string; photo?: string };
@@ -73,7 +74,7 @@ async function localTasks(userId: string, isAdmin: boolean, canAssign: boolean):
   const visibleAuthors = new Set(visibleTasks.map((task) => task.createdBy));
   return [
     visibleTasks,
-    [{ id: "admin", name: db.profile.name, photo: db.profile.photo }, ...db.employees.filter((person) => person.active && (canAssign || person.id === userId || visibleAuthors.has(person.id))).map(({ id, name, photo }) => ({ id, name, photo }))],
+    [ownerSeat(db), ...db.employees.filter((person) => person.active && (canAssign || person.id === userId || visibleAuthors.has(person.id))).map(({ id, name, photo }) => ({ id, name, photo }))],
     db.notes.filter((note) => note.owner === userId || (note.owner === "admin" && (note.audience === "team" || note.audience === userId))),
   ];
 }

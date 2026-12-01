@@ -36,6 +36,10 @@ async function Frame({ children }: { children: React.ReactNode }) {
   const db = await readDb();
 
   const alerts: Alert[] = [];
+  // Serverless hosts (Vercel) only offer a temporary disk: say so instead of losing edits silently.
+  if (user.role === "admin" && process.env.VERCEL && !process.env.DATA_DIR) {
+    alerts.push({ text: "Temporary storage: dashboard changes on this host can be lost when it restarts. Connect the backend server to keep them.", href: "/dashboard/settings", tone: "warn" });
+  }
   const pending = db.orders.filter((o) => o.status === "pending").length;
   if (pending && canAccess(user, "orders")) alerts.push({ text: `${pending} new order${pending > 1 ? "s" : ""} waiting for ${user.role === "admin" ? "your" : "the owner's"} approval`, href: "/dashboard/orders?status=pending", tone: "warn" });
   const urgent = db.tasks.filter((t) => t.priority === "emergency" && t.status !== "done" && (user.role === "admin" || t.assignee === user.id)).length;

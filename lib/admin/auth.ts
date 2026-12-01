@@ -2,9 +2,10 @@ import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { adminEmail, DEMO_EMPLOYEE } from "./admin-account";
+import { DEMO_EMPLOYEE, superAdminByKey } from "./admin-account";
 import { demoOpen } from "./demo";
 import { readDb } from "./db";
+import { profileOf } from "./super-admin";
 import { SESSION_COOKIE, SESSION_TTL, signSession, verifySession, type SessionPayload } from "./session";
 import { sections, type Section, type User } from "./types";
 import { backendRequest, hasBackend } from "@/lib/backend";
@@ -21,13 +22,17 @@ export const getUser = cache(async (): Promise<User | null> => {
     const result = await backendRequest<User>("/admin/auth/me", { token });
     return result.ok ? result.data : null;
   }
-  if (process.env.NODE_ENV === "production") return null;
+  // Without the backend the dashboard runs on the built-in store (see `db.ts`), in development and production alike.
   const session = verifySession(token);
   if (!session) return null;
   const db = await readDb();
   if (session.role === "admin") {
-    if (session.sub !== "admin" || session.v !== (db.profile.sessionVersion ?? 1)) return null;
-    return { id: "admin", role: "admin", name: db.profile.name, title: db.profile.title, email: adminEmail, photo: db.profile.photo, access: Object.keys(sections) as Section[] };
+    const account = superAdminByKey(session.sub);
+    if (!account) return null;
+    const p = profileOf(db, account.key);
+    if (session.v !== (p.sessionVersion ?? 1)) return null;
+    // Both super admins share the owner seat (id "admin"); `account` tells them apart for profile and password.
+    return { id: "admin", role: "admin", name: p.name, title: p.title, email: account.email, photo: p.photo, access: Object.keys(sections) as Section[], account: account.key };
   }
   const e = db.employees.find((x) => x.id === session.sub);
   if (!e || !e.active || e.sessionVersion !== session.v) return null;

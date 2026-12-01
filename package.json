@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:circuit-forge": "node --test scripts/test-circuit-forge.mjs scripts/test-circuit-forge-session.mjs"
+    "test:circuit-forge": "node --test scripts/test-circuit-forge.mjs scripts/test-circuit-forge-session.mjs",
+    "hash-password": "node scripts/hash-password.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

@@ -153,6 +153,7 @@ export async function SiteFooter() {
               <Link href="/policies#terms" className={`${link} text-xs`}>Terms &amp; Conditions</Link>
               <Link href="/policies" className={`${link} text-xs`}>All policies</Link>
               <a href="/sitemap.xml" className={`${link} text-xs`}>Sitemap</a>
+              <Link href="/account/team" className={`${link} text-xs`}>Team login</Link>
             </nav>
           </div>
         </div>

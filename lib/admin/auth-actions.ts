@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { endSession, startSession, storeTeamToken } from "./auth";
 import { backendRequest, hasBackend } from "@/lib/backend";
 import { log, mutate, readDb } from "./db";
-import { adminEmail, adminPasswordHash } from "./admin-account";
+import { superAdminByEmail } from "./admin-account";
+import { profileOf, storedHash } from "./super-admin";
 import { sessionReady, verifyPassword } from "./session";
 import { clientIp, limiter } from "@/lib/rate-limit";
 import { demoEmployee } from "./demo";
@@ -33,17 +34,20 @@ export async function signIn(_: SignInState, form: FormData): Promise<SignInStat
     await storeTeamToken(result.data.token);
     redirect("/dashboard");
   }
-  if (process.env.NODE_ENV === "production") return { id, error: "Team sign-in is temporarily unavailable." };
-
   if (!sessionReady()) return { id, error: "Sign-in isn't configured on this server yet." };
 
   const db = await readDb();
   const employee = db.employees.find((e) => e.active && (e.username === id || e.email.toLowerCase() === id));
 
+  const owner = superAdminByEmail(id);
   let ok = false;
-  if (id === adminEmail) {
-    ok = await verifyPassword(password, db.profile.passwordHash ?? adminPasswordHash);
-    if (ok) await startSession({ sub: "admin", role: "admin", v: db.profile.sessionVersion ?? 1 });
+  if (owner) {
+    ok = await verifyPassword(password, storedHash(db, owner.key));
+    if (ok) {
+      const profile = profileOf(db, owner.key);
+      await startSession({ sub: owner.key, role: "admin", v: profile.sessionVersion ?? 1 });
+      await mutate((d) => log(d, profile.name, "signed in"));
+    }
   } else if (employee) {
     ok = await verifyPassword(password, employee.passwordHash);
     if (ok) {
@@ -81,6 +85,8 @@ export async function demoSignIn() {
     await storeTeamToken(result.data.token);
     redirect("/dashboard");
   }
+  // The sample-employee demo is a development aid; the live dashboard never opens without a password.
+  if (process.env.NODE_ENV === "production") redirect("/account/team");
   const db = await readDb();
   const e = demoEmployee(db);
   if (!e || !sessionReady()) redirect("/account/team");

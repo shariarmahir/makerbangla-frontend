@@ -17,7 +17,8 @@ export const sections = {
 export type Section = keyof typeof sections;
 
 export type Role = "admin" | "staff";
-export type User = { id: string; role: Role; name: string; title: string; email: string; photo?: string; access: Section[] };
+/** `account` tells the two super admins apart ("admin" = developer, "owner" = shop owner); both use id "admin". */
+export type User = { id: string; role: Role; name: string; title: string; email: string; photo?: string; access: Section[]; account?: "admin" | "owner" };
 
 export type Sample = { sample?: true };
 
@@ -198,6 +199,8 @@ export type Profile = { name: string; title: string; photo?: string; passwordHas
 export type Db = {
   version: 1;
   profile: Profile;
+  /** The shop owner's super admin profile (OWNER_EMAIL account); `profile` belongs to the ADMIN_EMAIL account. */
+  ownerProfile?: Profile;
   employees: Employee[];
   orders: DashOrder[];
   quotes: Quote[];

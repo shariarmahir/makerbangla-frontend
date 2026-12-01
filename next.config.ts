@@ -54,6 +54,10 @@ const nextConfig = (phase: string): NextConfig => ({
       },
     },
   },
+  // Easy-to-remember dashboard address for the owner; the proxy sends signed-out visitors to /account/team.
+  async redirects() {
+    return [{ source: "/admin", destination: "/dashboard", permanent: false }];
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

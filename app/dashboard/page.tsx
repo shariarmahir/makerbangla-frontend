@@ -12,6 +12,7 @@ import { dayKey, dueOf, paidOf, requestNow, sourceLabel, traffic } from "@/lib/a
 import { statusLabel, type Db, type TaskStatus, type User } from "@/lib/admin/types";
 import { hasBackend } from "@/lib/backend";
 import { bdt } from "@/lib/utils";
+import { ownerSeat } from "@/lib/admin/super-admin";
 
 export const metadata = { title: "Overview" };
 
@@ -34,7 +35,7 @@ export default async function OverviewPage() {
   const now = await requestNow();
   if (!hasBackend()) {
     const db = await readDb();
-    const team = [{ id: "admin", name: db.profile.name, photo: db.profile.photo }, ...db.employees.filter((person) => person.active).map(({ id, name, photo }) => ({ id, name, photo }))];
+    const team = [ownerSeat(db), ...db.employees.filter((person) => person.active).map(({ id, name, photo }) => ({ id, name, photo }))];
     if (user.role === "admin") return <AdminOverview db={{ ...db, team, traffic: traffic(db, now, 30) }} user={user} now={now} />;
     return <StaffHome db={{ ...db, team }} user={user} now={now} />;
   }

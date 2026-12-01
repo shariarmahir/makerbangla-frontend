@@ -5,7 +5,7 @@ import { mediaOrPath, run, str, teamMutation, teamRequest, UserError } from "../
 import { endSession, startSession, storeTeamToken } from "../auth";
 import { hasBackend } from "@/lib/backend";
 import { updateTag } from "next/cache";
-import { adminPasswordHash } from "../admin-account";
+import { editableProfile, storedHash } from "../super-admin";
 import { log, mutate, readDb } from "../db";
 import { hashPassword, verifyPassword } from "../session";
 
@@ -13,7 +13,7 @@ export async function updateProfile(input: unknown) {
   if (hasBackend()) return teamMutation<null>("/settings/profile", input, "PATCH");
   return run(null, z.object({ name: str(80, 2, "Name"), title: str(80, 2, "Title"), photo: z.union([z.literal(""), mediaOrPath]) }), input, (d, user) =>
     mutate((db) => {
-      if (user.role === "admin") db.profile = { ...db.profile, name: d.name, title: d.title, photo: d.photo || undefined };
+      if (user.role === "admin") Object.assign(editableProfile(db, user.account ?? "admin"), { name: d.name, title: d.title, photo: d.photo || undefined });
       else {
         const e = db.employees.find((x) => x.id === user.id);
         if (!e) throw new UserError("Your account no longer exists.");
@@ -39,20 +39,23 @@ export async function changePassword(input: unknown) {
   }
   return run(null, passwordSchema, input, async (d, user) => {
     const db = await readDb();
-    const stored = user.role === "admin" ? db.profile.passwordHash ?? adminPasswordHash : db.employees.find((e) => e.id === user.id)?.passwordHash ?? "";
+    const account = user.account ?? "admin";
+    const stored = user.role === "admin" ? storedHash(db, account) : db.employees.find((e) => e.id === user.id)?.passwordHash ?? "";
     if (!(await verifyPassword(d.current, stored))) throw new UserError("Your current password isn't right.");
     const hash = await hashPassword(d.next);
     const v = await mutate((db2) => {
       if (user.role === "admin") {
-        db2.profile.passwordHash = hash;
-        db2.profile.sessionVersion = (db2.profile.sessionVersion ?? 1) + 1;
-        return db2.profile.sessionVersion;
+        const profile = editableProfile(db2, account);
+        profile.passwordHash = hash;
+        profile.sessionVersion = (profile.sessionVersion ?? 1) + 1;
+        log(db2, user.name, "changed their password");
+        return profile.sessionVersion;
       }
       const e = db2.employees.find((x) => x.id === user.id)!;
       e.passwordHash = hash;
       return ++e.sessionVersion;
     });
-    await startSession({ sub: user.id, role: user.role, v });
+    await startSession({ sub: user.role === "admin" ? account : user.id, role: user.role, v });
     return null;
   });
 }
@@ -65,7 +68,10 @@ export async function signOutEverywhere() {
   }
   return run(null, z.null(), null, async (_, user) => {
     await mutate((db) => {
-      if (user.role === "admin") db.profile.sessionVersion = (db.profile.sessionVersion ?? 1) + 1;
+      if (user.role === "admin") {
+        const profile = editableProfile(db, user.account ?? "admin");
+        profile.sessionVersion = (profile.sessionVersion ?? 1) + 1;
+      }
       else db.employees.find((x) => x.id === user.id)!.sessionVersion++;
     });
     await endSession();
@@ -112,6 +118,7 @@ export async function exportBackup() {
   return run("admin", z.null(), null, async () => {
     const db = structuredClone(await readDb());
     delete db.profile.passwordHash;
+    delete db.ownerProfile?.passwordHash;
     db.employees.forEach((e) => ((e as { passwordHash?: string }).passwordHash = undefined));
     return JSON.stringify(db, null, 2);
   });
