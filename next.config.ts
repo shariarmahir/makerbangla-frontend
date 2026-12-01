@@ -32,7 +32,8 @@ const securityHeaders = [
 const nextConfig = (phase: string): NextConfig => ({
   // Session signing key for deploys without SESSION_SECRET: random per build, inlined into server code only
   // (lib/admin/session.ts, marked server-only). `next start` keeps the key the build inlined.
-  env: phase === PHASE_PRODUCTION_SERVER || process.env.SESSION_SECRET ? {} : { MB_SESSION_KEY: randomBytes(32).toString("base64url") },
+  // A SESSION_SECRET shorter than 32 characters is ignored (lib/admin/session.ts), so it gets the fallback key too.
+  env: phase === PHASE_PRODUCTION_SERVER || (process.env.SESSION_SECRET?.length ?? 0) >= 32 ? {} : { MB_SESSION_KEY: randomBytes(32).toString("base64url") },
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,

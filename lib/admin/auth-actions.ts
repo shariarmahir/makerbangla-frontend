@@ -34,7 +34,10 @@ export async function signIn(_: SignInState, form: FormData): Promise<SignInStat
     await storeTeamToken(result.data.token);
     redirect("/dashboard");
   }
-  if (!sessionReady()) return { id, error: "Sign-in isn't configured on this server yet." };
+  if (!sessionReady()) {
+    const short = (process.env.SESSION_SECRET?.length ?? 0) > 0;
+    return { id, error: short ? "Sign-in isn't configured: SESSION_SECRET must be at least 32 characters. Fix it in the hosting settings and redeploy." : "Sign-in isn't configured on this server yet. Set SESSION_SECRET (32+ characters) and redeploy." };
+  }
 
   const db = await readDb();
   const employee = db.employees.find((e) => e.active && (e.username === id || e.email.toLowerCase() === id));
