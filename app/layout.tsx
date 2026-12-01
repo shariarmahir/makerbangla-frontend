@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   keywords: [
     "Arduino Bangladesh", "ESP32 Bangladesh", "electronics components Dhaka", "engineering lab equipment",
     "sensors", "microcontrollers", "Raspberry Pi", "robotics parts", "EEE lab kit", "CSE project kit",
-    "civil survey instruments", "architecture drafting tools", "circuit recipes", "Makerbangla",
+    "civil survey instruments", "architecture drafting tools", "circuit recipes", "MakerBangla",
     ...categories.map((c) => c.name),
   ],
   authors: [{ name: site.name, url: site.url }],

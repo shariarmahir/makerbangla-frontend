@@ -3,6 +3,7 @@ import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { apiTransportOk } from "@/lib/api-url";
 import { clientIp } from "@/lib/rate-limit";
 import { engineeringPaths, memberAccessPath, type EngineeringPath, type MemberProfile } from "./profile";
 
@@ -22,7 +23,7 @@ export async function requestAccount<T extends z.ZodType>(path: string, schema: 
   if (!api) return unavailable;
   try {
     const base = new URL(api);
-    if (secure && base.protocol !== "https:") return unavailable;
+    if (!apiTransportOk(base)) return unavailable;
     const internalKey = process.env.INTERNAL_API_KEY;
     const response = await fetch(new URL(`/account/${path}`, base), {
       method: options.method ?? (options.body || options.form ? "POST" : "GET"),

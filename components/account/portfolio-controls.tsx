@@ -145,11 +145,11 @@ export function PortfolioEventPicker({ events }: { events: PortfolioEvent[] }) {
   return (
     <div className="rounded-2xl border border-line bg-soft/65 p-4 sm:p-5">
       <h3 className="text-base font-black text-ink">Add a challenge or competition</h3>
-      <p className="mt-1 text-sm text-ink-2">Record your participation here. Register separately with Makerbangla or the event organizer.</p>
+      <p className="mt-1 text-sm text-ink-2">Record your participation here. Register separately with MakerBangla or the event organizer.</p>
       <form action={save} className="mt-3 grid items-end gap-3 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_auto]">
         <label className={label}>Event<select name="event" required defaultValue="" className={field}>
           <option value="" disabled>Choose an event</option>
-          <optgroup label="Makerbangla team challenges">{events.filter(({ kind }) => kind === "challenge").map(({ id, title }) => <option key={id} value={`challenge:${id}`}>{title}</option>)}</optgroup>
+          <optgroup label="MakerBangla team challenges">{events.filter(({ kind }) => kind === "challenge").map(({ id, title }) => <option key={id} value={`challenge:${id}`}>{title}</option>)}</optgroup>
           <optgroup label="Competitions">{events.filter(({ kind }) => kind === "competition").map(({ id, title }) => <option key={id} value={`competition:${id}`}>{title}</option>)}</optgroup>
         </select></label>
         <label className={label}>Participation status<select name="status" defaultValue="interested" className={field}><StatusOptions /></select></label>

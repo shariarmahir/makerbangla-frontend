@@ -22,7 +22,7 @@ export default function EngineeringLabPage() {
       <MissionLauncher />
       <section aria-label="CircuitForge help" className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-soft p-4 sm:p-5">
         <a href={`mailto:${site.email}?subject=CircuitForge%20help`} className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-brand-strong hover:underline">
-          <Mail aria-hidden className="size-4" /> Email Makerbangla for help
+          <Mail aria-hidden className="size-4" /> Email MakerBangla for help
         </a>
       </section>
     </div>

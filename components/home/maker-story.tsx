@@ -15,7 +15,7 @@ const title: { text: string; tone?: string }[] = [
 ];
 
 const statement: { text: string; tone?: string }[] = [
-  { text: "Every semester, good ideas in Bangladesh die quietly — a missing part, a booked lab, theory that never became a circuit. Makerbangla exists so" },
+  { text: "Every semester, good ideas in Bangladesh die quietly — a missing part, a booked lab, theory that never became a circuit. MakerBangla exists so" },
   { text: "the next one works.", tone: "text-brand-strong" },
 ];
 

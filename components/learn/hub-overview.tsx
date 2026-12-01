@@ -414,7 +414,7 @@ function Help() {
         <p className="mt-1.5 max-w-[50ch] text-[14.5px] text-white/75">Tell us your course and level — we&apos;ll point you to a recipe and the parts for it.</p>
       </div>
       <MagicAnchor href={`mailto:${site.email}?subject=Learning%20Hub%20help`} variant="accent" size="lg">
-        <Mail className="size-5" /> Email Makerbangla <ArrowUpRight className="size-4" />
+        <Mail className="size-5" /> Email MakerBangla <ArrowUpRight className="size-4" />
       </MagicAnchor>
     </section>
   );

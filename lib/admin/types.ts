@@ -183,7 +183,7 @@ export type Review = Sample & {
   rating: 1 | 2 | 3 | 4 | 5;
   text: string;
   status: "pending" | "approved" | "hidden";
-  /** Public reply from Makerbangla. */
+  /** Public reply from MakerBangla. */
   reply?: string;
 };
 

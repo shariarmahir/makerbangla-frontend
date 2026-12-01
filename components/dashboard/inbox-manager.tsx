@@ -30,11 +30,11 @@ const folders: { key: Contact["status"] | "all"; label: string; icon: IconName }
 const tone: Record<Contact["status"], PillTone> = { new: "pending", approved: "confirmed", replied: "delivered", spam: "cancelled", archived: "neutral" };
 
 const templates: { name: string; subject: string; text: string }[] = [
-  { name: "Order update", subject: "Your Makerbangla order update", text: "Hi {name},\n\nThank you for ordering from Makerbangla. Your order [order number] is being prepared and we'll share the courier tracking number as soon as it ships.\n\nYou can follow it any time at makerbangla.com/track\n\n— Team Makerbangla" },
-  { name: "Payment reminder", subject: "Payment reminder from Makerbangla", text: "Hi {name},\n\nA friendly reminder that BDT [amount] is still due on order [order number]. You can pay by bKash, Nagad or cash on delivery.\n\nThank you!\n— Team Makerbangla" },
-  { name: "Quotation follow-up", subject: "Your Makerbangla quotation", text: "Dear {name},\n\nFollowing up on the quotation we sent for your lab/project. The prices are held for 7 days — reply to this email to confirm or change quantities.\n\nBest regards,\nTeam Makerbangla" },
-  { name: "In stock now", subject: "Good news — it's back in stock", text: "Hi {name},\n\nThe item you asked about is back in stock at Makerbangla. Reply to this email or order on makerbangla.com.\n\n— Team Makerbangla" },
-  { name: "Thank you", subject: "Thank you from Makerbangla", text: "Hi {name},\n\nThank you for reaching out to Makerbangla. We're glad to help — let us know if you need anything else for your project.\n\n— Team Makerbangla" },
+  { name: "Order update", subject: "Your MakerBangla order update", text: "Hi {name},\n\nThank you for ordering from MakerBangla. Your order [order number] is being prepared and we'll share the courier tracking number as soon as it ships.\n\nYou can follow it any time at makerbangla.com/track\n\n— Team MakerBangla" },
+  { name: "Payment reminder", subject: "Payment reminder from MakerBangla", text: "Hi {name},\n\nA friendly reminder that BDT [amount] is still due on order [order number]. You can pay by bKash, Nagad or cash on delivery.\n\nThank you!\n— Team MakerBangla" },
+  { name: "Quotation follow-up", subject: "Your MakerBangla quotation", text: "Dear {name},\n\nFollowing up on the quotation we sent for your lab/project. The prices are held for 7 days — reply to this email to confirm or change quantities.\n\nBest regards,\nTeam MakerBangla" },
+  { name: "In stock now", subject: "Good news — it's back in stock", text: "Hi {name},\n\nThe item you asked about is back in stock at MakerBangla. Reply to this email or order on makerbangla.com.\n\n— Team MakerBangla" },
+  { name: "Thank you", subject: "Thank you from MakerBangla", text: "Hi {name},\n\nThank you for reaching out to MakerBangla. We're glad to help — let us know if you need anything else for your project.\n\n— Team MakerBangla" },
 ];
 const fill = (t: string, name: string) => t.replaceAll("{name}", name.split(" ")[0] || "there");
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Dhaka" });

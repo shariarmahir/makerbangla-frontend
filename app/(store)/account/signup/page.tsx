@@ -7,7 +7,7 @@ import { learningDestination, type AccountSearchParams } from "@/lib/account/pro
 import { getMember } from "@/lib/account/service";
 
 export const metadata: Metadata = {
-  title: "Create a Makerbangla account",
+  title: "Create a MakerBangla account",
   description: "Create an account for your engineering studies, lab work, and projects.",
   alternates: { canonical: "/account/signup" },
   robots: { index: false, follow: true },

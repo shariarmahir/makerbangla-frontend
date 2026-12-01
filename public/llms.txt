@@ -1,6 +1,6 @@
-# Makerbangla
+# MakerBangla
 
-> Makerbangla (makerbangla.com, "Let's Make a Better World") is an education-first online store in Dhaka, Bangladesh. It sells electronics components, lab equipment and project kits for engineering students and makers — EEE, CSE, Civil, Mechanical, Architecture and Biomedical — and publishes circuit recipes and lab guides that explain what to build with each part. Prices are in Bangladeshi Taka (BDT). Orders are placed through online checkout (delivery inside or outside Dhaka, or store pickup; cash on delivery) or by phone (+880 1711-991079).
+> MakerBangla (makerbangla.com, "Let's Make a Better World") is an education-first online store in Dhaka, Bangladesh. It sells electronics components, lab equipment and project kits for engineering students and makers — EEE, CSE, Civil, Mechanical, Architecture and Biomedical — and publishes circuit recipes and lab guides that explain what to build with each part. Prices are in Bangladeshi Taka (BDT). Orders are placed through online checkout (delivery inside or outside Dhaka, or store pickup; cash on delivery) or by phone (+880 1711-991079).
 
 ## Shop
 
@@ -27,7 +27,7 @@
 
 - [Learning Hub](https://makerbangla.com/learn): circuit recipes with parts lists, build steps and safety notes
 - [CircuitForge](https://makerbangla.com/learn/engineering-lab): guided breadboard missions, visible wire paths, electrical readings and a free design bench.
-- [Team Challenges](https://makerbangla.com/learn/challenges): Makerbangla challenge briefs for circuits, electronics and engineering design.
+- [Team Challenges](https://makerbangla.com/learn/challenges): MakerBangla challenge briefs for circuits, electronics and engineering design.
 - [Competition Directory](https://makerbangla.com/learn/competitions): Bangladesh and international opportunities for school and university makers.
 - [Lab Guides](https://makerbangla.com/learn/lab-guides): equipment needed for each university sessional lab, by department.
 - [Circuit Recipes](https://makerbangla.com/learn/recipes): browse practical builds by difficulty and interest.
@@ -39,4 +39,5 @@
 - Owner: Md. Khairul Alam
 - Address: Adabor 10, Mohammadpur, Dhaka, Bangladesh
 - Email: info.makerbangla@gmail.com
-- [Privacy Policy](https://makerbangla.com/privacy) · [Terms](https://makerbangla.com/terms)
+- [Policies: privacy, terms, delivery, returns, warranty, payment, safety, licensing, support](https://makerbangla.com/policies)
+- [Our projects on Instructables](https://www.instructables.com/member/taifur/instructables) · [Facebook](https://www.facebook.com/makerbangla/)

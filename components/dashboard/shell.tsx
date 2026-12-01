@@ -89,8 +89,8 @@ export function Shell({ user, alerts, badges, children }: { user: User; alerts: 
     <div className="flex min-h-dvh bg-soft">
       <aside className={cn("sticky top-0 hidden h-dvh shrink-0 flex-col bg-tile-navy lg:flex", collapsed ? "w-[72px]" : "w-[234px] xl:w-[248px]")}>
         <div className={cn("mb-2 flex shrink-0 items-center gap-2", collapsed ? "flex-col px-2 py-3" : "justify-between px-4 py-4")}>
-          <Link href="/" aria-label="Makerbangla home" className="min-w-0">
-            {collapsed ? <Image src="/brand/mark.png" alt="" width={256} height={256} className="size-8" /> : <Image src="/brand/logo.png" alt="Makerbangla" width={416} height={144} sizes="104px" className="h-9 w-auto" />}
+          <Link href="/" aria-label="MakerBangla home" className="min-w-0">
+            {collapsed ? <Image src="/brand/mark.png" alt="" width={256} height={256} className="size-8" /> : <Image src="/brand/logo.png" alt="MakerBangla" width={416} height={144} sizes="104px" className="h-9 w-auto" />}
           </Link>
           <button type="button" onClick={toggleSidebar} aria-label={collapsed ? "Expand navigation" : "Collapse navigation"} aria-expanded={!collapsed} className="grid size-9 place-items-center rounded-lg text-white/85 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-tile-yellow">
             <Icon name={collapsed ? "panel-left-open" : "panel-left-close"} className="size-4" />
@@ -111,7 +111,7 @@ export function Shell({ user, alerts, badges, children }: { user: User; alerts: 
                 <Dialog.Popup className="fixed inset-y-0 left-0 z-[51] flex w-[min(18rem,90vw)] flex-col bg-tile-navy shadow-xl">
                   <Dialog.Title className="sr-only">Dashboard navigation</Dialog.Title>
                   <div className="flex shrink-0 items-center justify-between px-4 py-3">
-                    <Image src="/brand/logo.png" alt="Makerbangla" width={416} height={144} sizes="104px" className="h-9 w-auto" />
+                    <Image src="/brand/logo.png" alt="MakerBangla" width={416} height={144} sizes="104px" className="h-9 w-auto" />
                     <Dialog.Close aria-label="Close navigation" className="grid size-9 place-items-center rounded-lg text-white/85 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-tile-yellow"><X aria-hidden className="size-5" /></Dialog.Close>
                   </div>
                   {navigation(false, () => setDrawerPath(null))}

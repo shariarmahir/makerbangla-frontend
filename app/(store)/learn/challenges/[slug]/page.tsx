@@ -54,7 +54,7 @@ async function ChallengeDetails({ params, searchParams }: Props) {
   const equipment = challenge.equipment.map(getProduct).filter((product) => product !== undefined);
   const subject = encodeURIComponent(`Team challenge inquiry — ${challenge.title}`);
   const body = encodeURIComponent(
-    `Hello Makerbangla,\n\nPlease send the entry information and available dates for ${challenge.title}.\n\nTeam or institution:\nNumber of participants:\nPreferred dates:\nExperience level:\n\nThank you!`,
+    `Hello MakerBangla,\n\nPlease send the entry information and available dates for ${challenge.title}.\n\nTeam or institution:\nNumber of participants:\nPreferred dates:\nExperience level:\n\nThank you!`,
   );
 
   return (
@@ -63,7 +63,7 @@ async function ChallengeDetails({ params, searchParams }: Props) {
 
       <header className="grid overflow-hidden rounded-[28px] border border-line bg-soft/60 md:grid-cols-[1.35fr_1fr]">
         <div className="p-5 sm:p-9 lg:p-12">
-          <p className="text-sm font-bold text-brand-strong">Hosted by Makerbangla · {challenge.track}</p>
+          <p className="text-sm font-bold text-brand-strong">Hosted by MakerBangla · {challenge.track}</p>
           <h1 className="mt-3 text-[clamp(2.1rem,4.3vw,4.35rem)] leading-[1.04] font-black tracking-tight text-balance text-ink">{challenge.title}</h1>
           <p className="mt-4 max-w-xl text-lg leading-relaxed text-ink-2">{challenge.summary}</p>
           <ul className="mt-5 flex flex-wrap gap-2 text-sm font-bold text-ink">
@@ -87,7 +87,7 @@ async function ChallengeDetails({ params, searchParams }: Props) {
               <div><dt className="font-bold text-ink">Entry</dt><dd className="mt-0.5 text-ink-2">{challenge.entry}</dd></div>
               {challenge.rewards && <div><dt className="font-bold text-ink">Rewards</dt><dd className="mt-0.5 text-ink-2">{challenge.rewards}</dd></div>}
             </dl>
-            <p className="mt-4 text-sm leading-relaxed text-ink-2">Makerbangla confirms availability and any fee before booking.</p>
+            <p className="mt-4 text-sm leading-relaxed text-ink-2">MakerBangla confirms availability and any fee before booking.</p>
             <MagicAnchor href={joining ? "#join" : `${joinPath}#join`} variant="accent" className="mt-5 w-full">Join challenge</MagicAnchor>
           </div>
         </aside>
@@ -137,8 +137,8 @@ async function ChallengeDetails({ params, searchParams }: Props) {
       {joining && <section id="join" aria-labelledby="join-title" className="grid scroll-mt-36 gap-6 rounded-[28px] border border-line bg-white p-5 sm:p-8 lg:grid-cols-[1fr_1.65fr] lg:gap-12">
         <div>
           <h2 id="join-title" className="text-2xl font-black tracking-tight text-ink sm:text-3xl">Join {challenge.title}</h2>
-          <p className="mt-3 max-w-sm text-base text-ink-2">Tell Makerbangla who’s on your team and when you’d like to take part. We’ll reply with availability and entry terms.</p>
-          <a href={`mailto:${site.email}?subject=${subject}&body=${body}`} className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-brand-strong hover:underline"><Mail aria-hidden className="size-4" /> Email Makerbangla</a>
+          <p className="mt-3 max-w-sm text-base text-ink-2">Tell MakerBangla who’s on your team and when you’d like to take part. We’ll reply with availability and entry terms.</p>
+          <a href={`mailto:${site.email}?subject=${subject}&body=${body}`} className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-brand-strong hover:underline"><Mail aria-hidden className="size-4" /> Email MakerBangla</a>
         </div>
         <ContactForm initialMessage="Team or institution:\nNumber of participants:\nPreferred dates:\n" submitLabel="Send join request" submitAction={sendChallengeJoin.bind(null, challenge.slug)} />
       </section>}

@@ -1,8 +1,10 @@
 import "server-only";
 import { headers } from "next/headers";
 import { cacheLife, cacheTag } from "next/cache";
+import { apiTransportOk } from "@/lib/api-url";
 import { clientIp } from "@/lib/rate-limit";
 import { products, type Product } from "@/lib/data/catalog";
+import type { ProductDetails } from "@/lib/product-details";
 
 type BackendResult<T> =
   | { ok: true; data: T }
@@ -27,6 +29,16 @@ export async function storeProducts(): Promise<Product[]> {
   return items;
 }
 
+/** Product page content (description, connection diagram, code). Empty without the backend or when not written yet. */
+export async function productDetails(slug: string): Promise<ProductDetails> {
+  "use cache";
+  cacheTag("catalog");
+  cacheLife("minutes");
+  if (!hasBackend() || !/^[\w-]{1,80}$/.test(slug)) return {};
+  const result = await backendRequest<{ product: { details?: ProductDetails } }>(`/products/${encodeURIComponent(slug)}`);
+  return result.ok ? (result.data.product.details ?? {}) : {};
+}
+
 export async function backendRequest<T>(
   path: string,
   options: { body?: unknown; token?: string; method?: string; checkoutKey?: string } = {},
@@ -36,7 +48,7 @@ export async function backendRequest<T>(
   if (!api) return unavailable;
   try {
     const base = new URL(api);
-    if (process.env.NODE_ENV === "production" && base.protocol !== "https:") return unavailable;
+    if (!apiTransportOk(base)) return unavailable;
     const url = new URL(path, base);
     if (url.origin !== base.origin) return unavailable;
     const requestHeaders = new Headers();

@@ -120,7 +120,7 @@ export function PortfolioView({ member, portfolio, owner }: Props) {
         <p className="max-w-[46ch] text-[clamp(1.3rem,2.3vw,1.85rem)] leading-[1.25] font-medium tracking-[-0.02em] text-ink lg:ml-[22%] lg:indent-[12%]">
           {member.name} is {article} {role}{member.discipline ? ` in ${member.discipline}` : ""}{" "}
           <span className="text-brand-strong">{entries.length ? `building ${plural(projects.length, "project")} and following ${plural(events.length, "event")}` : "just getting started"}</span>{" "}
-          on the Makerbangla Learning Hub.
+          on the MakerBangla Learning Hub.
         </p>
         {owner && (
           <div className="flex flex-wrap items-center gap-3 lg:ml-[22%]">

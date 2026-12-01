@@ -104,7 +104,7 @@ export function FooterPromotions({ slides }: { slides: FooterPromotion[] }) {
   return (
     <section
       ref={banner}
-      aria-label="Makerbangla offers and Learning Hub"
+      aria-label="MakerBangla offers and Learning Hub"
       aria-roledescription="carousel"
       onPointerEnter={(event) => { if (event.pointerType !== "touch") setHovered(true); }}
       onPointerLeave={() => setHovered(false)}

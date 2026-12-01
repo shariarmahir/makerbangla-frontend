@@ -46,7 +46,7 @@ export function ChallengesManager({ challenges, products }: { challenges: Manage
       <section className="rounded-2xl border border-line bg-white p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-xl font-black text-ink">Makerbangla team challenges</h2>
+            <h2 className="text-xl font-black text-ink">MakerBangla team challenges</h2>
             <p className="mt-1 text-sm text-ink-2">Prepare a brief, set entry terms and rewards, and publish it to the Learning Hub.</p>
           </div>
           <Btn tone="primary" onClick={() => setEdit(blank)}>Create challenge</Btn>

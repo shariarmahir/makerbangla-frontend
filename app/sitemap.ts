@@ -26,7 +26,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...brands.map((b) => ({ url: url(`/shop?brand=${b.slug}`), changeFrequency: "weekly" as const, priority: 0.6 })),
     ...products.map((p) => ({ url: url(`/products/${p.slug}`), changeFrequency: "weekly" as const, priority: 0.8, images: [url(`/images/products/${p.slug}.webp`)] })),
     ...articles.map((a) => ({ url: url(`/blog/${a.slug}`), lastModified: a.date, changeFrequency: "monthly" as const, priority: 0.6 })),
-    { url: url("/privacy"), changeFrequency: "yearly", priority: 0.2 },
-    { url: url("/terms"), changeFrequency: "yearly", priority: 0.2 },
+    { url: url("/policies"), changeFrequency: "yearly", priority: 0.3 },
   ];
 }

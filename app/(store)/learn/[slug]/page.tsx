@@ -83,7 +83,7 @@ async function Recipe({ params, searchParams }: PageProps<"/learn/[slug]">) {
                 <span className="pt-0.5 leading-relaxed">{step}</span>
               </li>
             ))}
-          </ol> : <p className="mt-4 text-ink-2">A Makerbangla account gives you access to all {r.steps.length} build steps.</p>}
+          </ol> : <p className="mt-4 text-ink-2">A MakerBangla account gives you access to all {r.steps.length} build steps.</p>}
         </section>
 
         <aside id="parts" aria-labelledby="parts-title" className="scroll-mt-5 min-w-0 rounded-[22px] border border-line bg-soft/55 p-5 sm:p-6 lg:sticky lg:top-40">

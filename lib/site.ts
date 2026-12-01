@@ -1,5 +1,5 @@
 export const site = {
-  name: "Makerbangla",
+  name: "MakerBangla",
   domain: "makerbangla.com",
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://makerbangla.com",
   tagline: "Let's Make a Better World",
@@ -13,7 +13,9 @@ export const site = {
   address: { street: "Adabor 10, Mohammadpur", city: "Dhaka", country: "BD" },
   builder: "MyTriX",
   /** Official page URLs (https://…). While empty, the side-dock tab shows "Coming soon" and links nowhere. */
-  social: { facebook: "" as string, instagram: "" as string },
+  social: { facebook: "https://www.facebook.com/makerbangla/" as string, instagram: "" as string },
+  /** The owner's published electronics projects (Instructables member page). */
+  projects: "https://www.instructables.com/member/taifur/instructables",
 } as const;
 
 export const mainNav = [
@@ -29,6 +31,7 @@ export const mainNav = [
   { label: "Competitions", href: "/learn/competitions" },
   { label: "Lab Guides", href: "/learn/lab-guides" },
   { label: "Tech Insights", href: "/blog" },
+  { label: "Projects", href: site.projects },
   { label: "Info", href: "/info" },
   { label: "Contact", href: "/contact" },
   { label: "Sign in", href: "/account" },

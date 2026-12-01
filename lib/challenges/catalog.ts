@@ -1,4 +1,4 @@
-export const challengeEntryOptions = ["Paid · quote per team", "Free", "Fee announced by Makerbangla"] as const;
+export const challengeEntryOptions = ["Paid · quote per team", "Free", "Fee announced by MakerBangla"] as const;
 
 export type TeamChallenge = {
   slug: string;

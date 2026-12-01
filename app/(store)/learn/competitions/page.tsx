@@ -23,7 +23,7 @@ export default function CompetitionsPage() {
         description="Find robotics contests, engineering olympiads, and design events. Compare deadlines, eligibility, and fees before you apply with the organizer."
         image="/images/banners/robotics-lab.webp"
         primary={{ href: "#competitions", label: "Browse events" }}
-        secondary={{ href: "/learn/challenges", label: "Explore Makerbangla challenges" }}
+        secondary={{ href: "/learn/challenges", label: "Explore MakerBangla challenges" }}
       />
       <CompetitionDirectory items={competitions} />
     </div>

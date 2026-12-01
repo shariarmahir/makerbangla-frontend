@@ -124,7 +124,7 @@ export function LeadsManager({ leads }: { leads: Lead[] }) {
                   </td>
                   <td className="text-right">
                     <span className="inline-flex gap-1">
-                      {l.email && <a href={mailto(l.email, "Makerbangla — following up", `Hi ${l.name},\n\nThanks for your interest in Makerbangla. `)} aria-label={`Email ${l.name}`} className="grid size-8 place-items-center rounded-xl bg-soft text-tile-navy hover:bg-tile-sky/60"><Icon name="mail-check" className="size-3.5" /></a>}
+                      {l.email && <a href={mailto(l.email, "MakerBangla — following up", `Hi ${l.name},\n\nThanks for your interest in MakerBangla. `)} aria-label={`Email ${l.name}`} className="grid size-8 place-items-center rounded-xl bg-soft text-tile-navy hover:bg-tile-sky/60"><Icon name="mail-check" className="size-3.5" /></a>}
                       {l.phone && <a href={`https://wa.me/88${l.phone.replace(/\D/g, "").replace(/^88/, "")}`} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${l.name}`} className="grid size-8 place-items-center rounded-xl bg-soft text-tile-navy hover:bg-tile-sky/60"><Icon name="message-circle" className="size-3.5" /></a>}
                       <Btn size="icon" tone="soft" aria-label={`Edit ${l.name}`} onClick={() => setEdit(l)}><Icon name="file-pen-line" className="size-3.5" /></Btn>
                     </span>

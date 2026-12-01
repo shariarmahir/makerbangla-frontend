@@ -7,10 +7,11 @@ import { JsonLd } from "@/components/json-ld";
 import { BuyBox, TrackRecent } from "@/components/product/product-actions";
 import { Price, ProductCard, StockCue } from "@/components/product/product-card";
 import { OfferBadge } from "@/components/product/offer-badge";
+import { ProductDescription } from "@/components/product/product-description";
 import { ProductVisual } from "@/components/product/product-visual";
 import { departmentNames, products } from "@/lib/data/catalog";
 import { getCategory, imageCredit, productImage, productVisual, related, toRef } from "@/lib/catalog";
-import { storeProducts } from "@/lib/backend";
+import { productDetails, storeProducts } from "@/lib/backend";
 import { site } from "@/lib/site";
 import { categoryTone } from "@/lib/tones";
 import { cn, discount, slugify } from "@/lib/utils";
@@ -51,7 +52,8 @@ function ProductSkeleton() {
 
 /** URL-dependent part of the page lives inside Suspense so the App Shell stays instant. */
 async function ProductDetails({ params }: Pick<PageProps<"/products/[slug]">, "params">) {
-  const [{ slug }, catalogue] = await Promise.all([params, storeProducts()]);
+  const { slug } = await params;
+  const [catalogue, details] = await Promise.all([storeProducts(), productDetails(slug)]);
   const p = catalogue.find((product) => product.slug === slug);
   if (!p) notFound();
 
@@ -154,6 +156,8 @@ async function ProductDetails({ params }: Pick<PageProps<"/products/[slug]">, "p
           </section>
         </div>
       </div>
+
+      <ProductDescription name={p.name} summary={p.summary} details={details} />
 
       <div className="mt-12 grid gap-4 md:grid-cols-3">
         <section className="rounded-2xl border border-line bg-white p-5" aria-labelledby="builds">

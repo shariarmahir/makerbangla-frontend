@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { dataDir } from "@/lib/admin/db";
+import { apiTransportOk } from "@/lib/api-url";
 
 /** Serves images uploaded from the dashboard (`.data/media`). Names are random hex, so they're cached forever. */
 export async function GET(_: Request, { params }: RouteContext<"/media/[file]">) {
@@ -12,7 +13,7 @@ export async function GET(_: Request, { params }: RouteContext<"/media/[file]">)
   if (api) {
     try {
       const url = new URL(`/media/${file}`, api);
-      if (process.env.NODE_ENV === "production" && url.protocol !== "https:") return new Response(null, { status: 503 });
+      if (!apiTransportOk(url)) return new Response(null, { status: 503 });
       const upstream = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(10_000) });
       if (upstream.ok && upstream.headers.get("content-type") === "image/webp") {
         return new Response(upstream.body, { headers: { "Content-Type": "image/webp", "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" } });

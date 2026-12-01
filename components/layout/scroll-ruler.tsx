@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { smoothScroller } from "./smooth-scroll";
 
 /**
- * Ruler scrollbar + section index (after getartcraft.com, adapted to the Makerbangla palette):
+ * Ruler scrollbar + section index (after getartcraft.com, adapted to the MakerBangla palette):
  *  - Rail: transparent, always a full 0–100 scale in navy/blue (no yellow), the visible range as an animated blue
  *    glass block, a you-are-here line with a rolling-digit %. Ticks switch to light tones over dark bands (footer…).
  *  - Section index at rest: up to three passed sections stacked under the header, the current one large below them,

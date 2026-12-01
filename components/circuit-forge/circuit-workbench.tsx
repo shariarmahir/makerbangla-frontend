@@ -135,7 +135,7 @@ function downloadParts(circuit: Circuit) {
   for (const { kind, setting } of circuit.parts) {
     const part = parts[kind];
     const label = kind === "resistorCustom" ? `${formatResistance(setting ?? 1_000)} precision resistor` :
-      `${part.name} · ${part.value}${part.sku ? ` · Makerbangla ${part.sku}` : ""}`;
+      `${part.name} · ${part.value}${part.sku ? ` · MakerBangla ${part.sku}` : ""}`;
     quantities.set(label, (quantities.get(label) ?? 0) + 1);
   }
   const text = [

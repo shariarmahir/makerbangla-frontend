@@ -104,7 +104,7 @@ export function MemberForm({ create, next }: { create: boolean; next?: string })
       <PasswordField id="password" label="Password" create={create} error={errors?.password} />
       {create && <PasswordField id="confirm" label="Confirm password" create error={errors?.confirm} />}
       {state?.error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-semibold text-sale">{state.error}</p>}
-      {create && <p className="text-sm leading-relaxed text-subtle">By creating an account, you agree to the <Link href="/terms" className="font-bold text-brand-strong underline underline-offset-2">Terms</Link> and acknowledge the <Link href="/privacy" className="font-bold text-brand-strong underline underline-offset-2">Privacy Policy</Link>.</p>}
+      {create && <p className="text-sm leading-relaxed text-subtle">By creating an account, you agree to the <Link href="/policies#terms" className="font-bold text-brand-strong underline underline-offset-2">Terms &amp; Conditions</Link> and acknowledge the <Link href="/policies#privacy" className="font-bold text-brand-strong underline underline-offset-2">Privacy Policy</Link>.</p>}
       <MagicButton type="submit" variant="accent" className="w-full" faceClassName="min-h-12 w-full" disabled={pending}>
         {pending ? <LoaderCircle aria-hidden className="size-4 animate-spin motion-reduce:animate-none" /> : null}
         {pending ? (create ? "Creating account…" : "Signing in…") : (create ? "Create account" : "Sign in")}

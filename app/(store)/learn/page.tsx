@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { HubOverview } from "@/components/learn/hub-overview";
 import { LearningNav } from "@/components/learn/navigation";
 
-const title = "Makerbangla Learning Hub";
+const title = "MakerBangla Learning Hub";
 const description = "Play CircuitForge, follow circuit recipes, find lab equipment by department and discover engineering challenges and competitions.";
 
 export const metadata: Metadata = {

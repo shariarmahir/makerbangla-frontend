@@ -4,7 +4,7 @@ import { SharedProjectViewer } from "@/components/learn/shared-project";
 
 export const metadata: Metadata = {
   title: "Shared learning project",
-  description: "Open a CircuitForge project or circuit recipe shared from Makerbangla.",
+  description: "Open a CircuitForge project or circuit recipe shared from MakerBangla.",
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };

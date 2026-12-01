@@ -61,7 +61,7 @@ export async function replyContact(input: { id: string; text: string }) {
     const c = (await readDb()).contacts.find((x) => x.id === id);
     if (!c) throw new UserError("That message no longer exists.");
     if (c.status === "spam") throw new UserError("Move this message out of spam before replying.");
-    const subj = `Re: ${c.topic} — Makerbangla`;
+    const subj = `Re: ${c.topic} — MakerBangla`;
     const sent = await sendMail({ to: c.email, subject: subj, text });
     return mutate((db) => {
       const m = db.contacts.find((x) => x.id === id);

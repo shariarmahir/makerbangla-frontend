@@ -3,10 +3,11 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Icon } from "./icon";
-import { deleteProducts, importProducts, resetProducts, saveProduct, setStock } from "@/lib/admin/actions/catalog";
+import { deleteProducts, importProducts, resetProducts, saveProduct, saveProductDetails, setStock } from "@/lib/admin/actions/catalog";
 import type { CatalogItem } from "@/lib/admin/types";
 import { bdt, cn, discount } from "@/lib/utils";
 import { ImagePicker } from "./image-picker";
+import { ProductPageEditor } from "./product-page-editor";
 import { Btn, ConfirmButton, download, Field, input, Modal, textarea, toast, toCsv, useAction } from "./kit";
 import { Card, Empty, Pill } from "./ui";
 
@@ -52,6 +53,7 @@ export function ProductsManager({ products, categories, isAdmin }: { products: C
   const [page, setPage] = useState(0);
   const [edit, setEdit] = useState<Partial<CatalogItem> | null>(params.get("new") === "1" ? { active: true, isNew: true, stock: 10 } : null);
   const [importing, setImporting] = useState(false);
+  const [pageOf, setPageOf] = useState<CatalogItem | null>(null);
   const { pending, exec } = useAction();
   const catName = (s: string) => categories.find((c) => c.slug === s)?.name ?? s;
 
@@ -109,7 +111,7 @@ export function ProductsManager({ products, categories, isAdmin }: { products: C
               <thead>
                 <tr className="border-b border-line text-[11px] font-black tracking-wide text-subtle uppercase [&>th]:px-2 [&>th]:pb-2.5">
                   <th className="w-8 !pl-0"><input type="checkbox" aria-label="Select all" checked={allPicked} onChange={() => setPicked(allPicked ? [] : rows.map((p) => p.slug))} className="size-4 accent-[var(--color-tile-navy)]" /></th>
-                  <th>Product</th><th>Category</th><th>Price</th><th>Stock</th><th>Status</th><th className="text-right">Edit</th>
+                  <th>Product</th><th>Category</th><th>Price</th><th>Stock</th><th>Status</th><th className="text-right">Edit / page</th>
                 </tr>
               </thead>
               <tbody>
@@ -155,7 +157,8 @@ export function ProductsManager({ products, categories, isAdmin }: { products: C
                     </td>
                     <td className="text-right">
                       <span className="inline-flex gap-1">
-                        <Btn size="icon" tone="soft" aria-label={`Edit ${p.name}`} onClick={() => setEdit(p)}><Icon name="file-pen-line" className="size-3.5" /></Btn>
+                        <Btn size="icon" tone="soft" aria-label={`Edit ${p.name}`} title="Edit product" onClick={() => setEdit(p)}><Icon name="file-pen-line" className="size-3.5" /></Btn>
+                        <Btn size="icon" tone="soft" aria-label={`Page content for ${p.name}`} title="Page content: description, diagram, code" onClick={() => setPageOf(p)}><Icon name="file-text" className="size-3.5" /></Btn>
                         <ConfirmButton size="icon" label={`Delete ${p.name}`} onConfirm={() => exec(() => deleteProducts({ slugs: [p.slug] }), "Product deleted")} />
                       </span>
                     </td>
@@ -176,6 +179,9 @@ export function ProductsManager({ products, categories, isAdmin }: { products: C
 
       <Modal open={!!edit} onOpenChange={(o) => !o && setEdit(null)} title={edit?.slug ? "Edit product" : "Add product"} wide>
         {edit && <ProductForm key={edit.slug ?? "new"} item={edit} categories={categories} pending={pending} onSave={(data) => exec(() => saveProduct(data), edit.slug ? "Product updated" : "Product added").then((r) => r.ok && setEdit(null))} onCancel={() => setEdit(null)} />}
+      </Modal>
+      <Modal open={!!pageOf} onOpenChange={(o) => !o && setPageOf(null)} title={pageOf ? `Page content — ${pageOf.name}` : "Page content"} wide>
+        {pageOf && <ProductPageEditor key={pageOf.slug} slug={pageOf.slug} name={pageOf.name} pending={pending} onSave={(data) => exec(() => saveProductDetails(data), "Page content saved").then((r) => r.ok && setPageOf(null))} onCancel={() => setPageOf(null)} />}
       </Modal>
       <Modal open={importing} onOpenChange={setImporting} title="Bulk import products" wide>
         <ImportForm categories={categories} pending={pending} onImport={(rows) => exec(() => importProducts({ rows })).then((r) => r.ok && (setImporting(false), alertResult(r.data)))} />

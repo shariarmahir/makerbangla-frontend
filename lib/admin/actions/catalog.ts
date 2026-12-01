@@ -8,7 +8,9 @@ import { productVisual } from "@/lib/catalog";
 import { categories, products } from "@/lib/data/catalog";
 import { tones, type ToneName } from "@/lib/tones";
 import { slugify } from "@/lib/utils";
-import { idOf, mediaOrPath, money, run, str, UserError, teamMutation } from "../action";
+import { idOf, mediaOrPath, money, run, str, UserError, teamMutation, teamRequest, type Result } from "../action";
+import { assertUser } from "../auth";
+import { codeLanguages, type ProductDetailsDraft } from "@/lib/product-details";
 import { log, mutate, uid } from "../db";
 import type { CatalogItem } from "../types";
 
@@ -93,6 +95,44 @@ export async function setStock(input: { slug: string; stock: number; expectedSto
       return null;
     }),
   );
+}
+
+// ——— Product page content (Description section: details, connection diagram, code) ———
+const slugOf = z.string().regex(/^[\w-]{1,80}$/, "That product no longer exists.");
+const detailsSchema = z.object({
+  slug: slugOf,
+  description: str(8000, 0, "Description"),
+  diagram: z.union([z.literal(""), mediaOrPath]),
+  diagramNote: str(300, 0, "Diagram note"),
+  code: z.array(z.object({
+    title: str(80, 1, "Code title"),
+    language: z.enum(Object.keys(codeLanguages) as [keyof typeof codeLanguages, ...(keyof typeof codeLanguages)[]], "Pick a language."),
+    source: z.string().max(20_000, "Keep each code example under 20,000 characters.").refine((v) => v.trim().length > 0, "Paste the code or remove this example."),
+  })).max(5, "Add up to 5 code examples."),
+});
+const needsBackend = "Product page content is saved in the backend. Set API_URL to edit it.";
+
+export async function getProductDetails(slug: string): Promise<Result<ProductDetailsDraft>> {
+  try {
+    await assertUser("products");
+  } catch {
+    return { ok: false, error: "You don't have access to products." };
+  }
+  if (!hasBackend()) return { ok: false, error: needsBackend };
+  const parsed = slugOf.safeParse(slug);
+  if (!parsed.success) return { ok: false, error: "That product no longer exists." };
+  const result = await teamRequest<ProductDetailsDraft>(`/products/${encodeURIComponent(parsed.data)}/details`);
+  return result.ok ? { ok: true, data: result.data } : { ok: false, error: result.error };
+}
+
+export async function saveProductDetails(input: unknown) {
+  if (!hasBackend()) return { ok: false as const, error: needsBackend };
+  const parsed = detailsSchema.safeParse(input);
+  if (!parsed.success) return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Please check the form." };
+  const { slug, ...details } = parsed.data;
+  const result = await teamMutation<null>(`/products/${encodeURIComponent(slug)}/details`, details, "PUT");
+  if (result.ok) updateTag("catalog");
+  return result;
 }
 
 /** Bulk add from CSV rows: name, sku, category, regular price, offer price, stock, summary. */

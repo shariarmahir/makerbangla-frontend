@@ -77,7 +77,7 @@ export function DataTools() {
         </li>
         <li className="flex flex-wrap items-center gap-3 py-3.5 last:pb-0">
           <Icon name="layers" className="size-5 text-brand" />
-          <span className="min-w-0 flex-1"><b className="block text-[13px] text-ink">Backend</b><span className="text-[12px] text-subtle">Data is kept in this server&apos;s data folder until the Makerbangla backend API is connected.</span></span>
+          <span className="min-w-0 flex-1"><b className="block text-[13px] text-ink">Backend</b><span className="text-[12px] text-subtle">Data is kept in this server&apos;s data folder until the MakerBangla backend API is connected.</span></span>
         </li>
       </ul>
     </Card>

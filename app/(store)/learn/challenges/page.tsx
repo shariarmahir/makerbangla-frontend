@@ -14,7 +14,7 @@ import { tones } from "@/lib/tones";
 import { cn } from "@/lib/utils";
 
 const title = "Engineering Team Challenges";
-const description = "Explore Makerbangla team builds in circuit diagnosis, embedded electronics and robotics. Compare the briefs, entry terms and judging criteria.";
+const description = "Explore MakerBangla team builds in circuit diagnosis, embedded electronics and robotics. Compare the briefs, entry terms and judging criteria.";
 
 export const metadata: Metadata = {
   title,
@@ -66,14 +66,14 @@ export default function ChallengesPage() {
       <LearningNav active="challenges" />
       <LearningHero
         title={<>Team <span className="text-tile-yellow">challenges</span></>}
-        description="Take on a Makerbangla engineering brief with your team. Compare entry terms, equipment, rewards, and judging criteria before you join."
+        description="Take on a MakerBangla engineering brief with your team. Compare entry terms, equipment, rewards, and judging criteria before you join."
         image="/images/banners/workbench.webp"
         primary={{ href: "#team-briefs", label: "Explore challenges" }}
         secondary={{ href: "/learn/competitions", label: "Find competitions" }}
       />
       <section id="team-briefs" aria-labelledby="briefs-title" className="mt-9 scroll-mt-28 sm:mt-12">
         <h2 id="briefs-title" className="text-[clamp(1.65rem,4vw,2.6rem)] leading-tight font-black tracking-[-0.045em] text-ink">Choose your team brief</h2>
-        <p className="mt-2 max-w-xl leading-relaxed text-ink-2">Check the team size, entry terms and rewards on each card. Makerbangla can help with equipment and available dates.</p>
+        <p className="mt-2 max-w-xl leading-relaxed text-ink-2">Check the team size, entry terms and rewards on each card. MakerBangla can help with equipment and available dates.</p>
         <Suspense fallback={<p role="status" className="mt-6 text-ink-2">Loading challenges…</p>}><PublishedChallengeCards /></Suspense>
       </section>
 
@@ -82,8 +82,8 @@ export default function ChallengesPage() {
           <h2 id="group-title" className="text-xl font-black tracking-tight text-ink">Planning a school or university session?</h2>
           <p className="mt-1 leading-relaxed text-ink-2">Send us your group size, experience level and preferred dates.</p>
         </div>
-        <a href={`mailto:${site.email}?subject=Makerbangla%20group%20engineering%20session`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 text-sm font-bold text-brand-strong hover:border-brand focus-visible:outline-2 focus-visible:outline-brand">
-          <Mail aria-hidden className="size-4" /> Email Makerbangla
+        <a href={`mailto:${site.email}?subject=MakerBangla%20group%20engineering%20session`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 text-sm font-bold text-brand-strong hover:border-brand focus-visible:outline-2 focus-visible:outline-brand">
+          <Mail aria-hidden className="size-4" /> Email MakerBangla
         </a>
       </section>
     </div>

@@ -94,7 +94,7 @@ export default function InfoPage() {
         <section id="quotation" aria-labelledby="quote-title" className="rounded-[22px] bg-tile-yellow p-6 text-tile-navy sm:p-8">
           <h2 id="quote-title" className="text-[20px] font-black tracking-tight">Bulk orders for university labs</h2>
           <p className="mt-2 max-w-md text-[13.5px] leading-relaxed">Equipping a sessional lab or a whole batch? Send us your list and we will prepare a quotation.</p>
-          <MagicAnchor href={whatsappLink("Hello Makerbangla, I would like a quotation for a bulk lab order.")} target="_blank" rel="noopener noreferrer" className="mt-5">
+          <MagicAnchor href={whatsappLink("Hello MakerBangla, I would like a quotation for a bulk lab order.")} target="_blank" rel="noopener noreferrer" className="mt-5">
             Request a quote
           </MagicAnchor>
         </section>

@@ -64,7 +64,7 @@ export default function TeamAccountPage() {
           <span className="grid size-14 place-items-center rounded-2xl bg-tile-yellow text-tile-navy"><ShieldCheck className="size-7" /></span>
           <div>
             <h1 className="text-[clamp(1.8rem,3.4vw,2.4rem)] leading-none font-black tracking-tight text-tile-yellow">Team sign-in</h1>
-            <p className="mt-3 text-[13.5px] leading-relaxed text-white/80">Team and admin access to the Makerbangla dashboard — orders, stock, offers, finance and tasks.</p>
+            <p className="mt-3 text-[13.5px] leading-relaxed text-white/80">Team and admin access to the MakerBangla dashboard — orders, stock, offers, finance and tasks.</p>
           </div>
           <p className="flex items-start gap-2.5 rounded-2xl bg-white/8 p-3.5 text-[12.5px] leading-relaxed text-white/80 ring-1 ring-white/10">
             <ShoppingBag className="mt-0.5 size-4 shrink-0 text-tile-yellow" />

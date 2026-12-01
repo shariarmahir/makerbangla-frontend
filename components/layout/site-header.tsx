@@ -213,6 +213,8 @@ export function SiteHeader() {
           <nav aria-label="Utility" className="hidden shrink-0 items-center gap-5 md:flex">
             <Link href="/shop" className="underline-offset-4 hover:underline">Catalogue</Link>
             <Link href="/learn/lab-guides" className="underline-offset-4 hover:underline">Lab Guides</Link>
+            <a href={site.projects} target="_blank" rel="noopener noreferrer" className="underline-offset-4 hover:underline">Our Projects</a>
+            <a href={site.social.facebook} target="_blank" rel="noopener noreferrer" className="underline-offset-4 hover:underline">Facebook</a>
             <Link href="/info" className="underline-offset-4 hover:underline">Info</Link>
             <Link href="/contact" className="underline-offset-4 hover:underline">Contact Us</Link>
             <a href={`tel:${site.phoneIntl}`} className="font-black tabular-nums underline-offset-4 hover:underline">{site.phone}</a>
@@ -296,6 +298,7 @@ export function SiteHeader() {
               <Dropdown className="hidden h-full xl:block" panel="w-80" label="Recently Viewed">
                 <RecentlyViewed />
               </Dropdown>
+              <a href={site.projects} target="_blank" rel="noopener noreferrer" className={navLink}>Projects</a>
               <Link href="/info" className={navLink}>Info</Link>
               <Link href="/contact" className={navLink}>Contact</Link>
             </nav>

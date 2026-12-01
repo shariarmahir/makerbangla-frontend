@@ -8,7 +8,7 @@ const topics = [
   { key: "circuit-forge", title: "CircuitForge", subtitle: "Build and test virtual circuits", href: "/learn/engineering-lab", Icon: Cpu, fill: "bg-tile-butter/70" },
   { key: "recipes", title: "Circuit recipes", subtitle: "Follow a hands-on project", href: "/learn/recipes", Icon: BookOpen, fill: "bg-tile-sky/55" },
   { key: "guides", title: "Lab guides", subtitle: "Find equipment by department", href: "/learn/lab-guides", Icon: GraduationCap, fill: "bg-tile-butter/70" },
-  { key: "challenges", title: "Team challenges", subtitle: "Join a Makerbangla build", href: "/learn/challenges", Icon: UsersRound, fill: "bg-tile-sky/55" },
+  { key: "challenges", title: "Team challenges", subtitle: "Join a MakerBangla build", href: "/learn/challenges", Icon: UsersRound, fill: "bg-tile-sky/55" },
   { key: "competitions", title: "Competitions", subtitle: "Find engineering events", href: "/learn/competitions", Icon: Trophy, fill: "bg-tile-butter/70" },
 ] as const;
 

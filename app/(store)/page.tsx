@@ -31,6 +31,7 @@ const structuredData = {
       address: { "@type": "PostalAddress", streetAddress: site.address.street, addressLocality: site.address.city, addressCountry: site.address.country },
       areaServed: "BD",
       currenciesAccepted: "BDT",
+      sameAs: [site.social.facebook, site.social.instagram, site.projects].filter(Boolean),
     },
     {
       "@type": "WebSite",

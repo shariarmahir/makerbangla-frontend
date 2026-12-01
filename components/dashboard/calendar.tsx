@@ -31,7 +31,7 @@ export function googleLink(n: Pick<Note, "title" | "date" | "time">) {
     next.setUTCDate(next.getUTCDate() + 1);
     dates = `${d}/${next.toISOString().slice(0, 10).replace(/-/g, "")}`;
   }
-  return `https://calendar.google.com/calendar/render?${new URLSearchParams({ action: "TEMPLATE", text: n.title, dates, ctz: "Asia/Dhaka", details: "From the Makerbangla dashboard" })}`;
+  return `https://calendar.google.com/calendar/render?${new URLSearchParams({ action: "TEMPLATE", text: n.title, dates, ctz: "Asia/Dhaka", details: "From the MakerBangla dashboard" })}`;
 }
 
 /** Colourful month calendar with notes. Click a day to see, add, pin or remove its notes. */

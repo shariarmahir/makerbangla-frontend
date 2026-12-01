@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ChevronDown, Mail, MapPin, Phone } from "lucide-react";
+import { siFacebook, siInstructables } from "simple-icons";
 import { activePromos } from "@/lib/active-promos";
 import { categories, departmentNames, departments } from "@/lib/data/catalog";
 import { site } from "@/lib/site";
@@ -31,6 +32,7 @@ const supportLinks = [
   { href: "/info#payment", label: "Payment" },
   { href: "/info#quotation", label: "Lab quotations" },
   { href: "/track", label: "Track your order" },
+  { href: "/policies#returns", label: "Returns & refunds" },
   { href: "/wishlist", label: "Wishlist" },
   { href: "/contact", label: "Contact us" },
 ];
@@ -38,7 +40,7 @@ const supportLinks = [
 const storeOffer: FooterPromotion = {
   id: "store-offers",
   words: ["Bench", "Deals"],
-  title: "Makerbangla offers",
+  title: "MakerBangla offers",
   description: "Save on components and lab gear.",
   href: "/shop?collection=deals",
   image: "/images/cutouts/digital-oscilloscope.webp",
@@ -50,13 +52,17 @@ const learningPromotions: FooterPromotion[] = [
   { id: "forge", words: ["Wire it", "Test it"], title: "CircuitForge", description: "Wire and test a virtual breadboard.", href: "/learn/engineering-lab", image: "/images/cutouts/breadboard-830.webp", action: "Open the lab" },
   { id: "recipes", words: ["Follow a", "Recipe"], title: "Circuit recipes", description: "Follow a build or write your own recipe.", href: "/learn/recipes", image: "/images/cutouts/ne555-timer-ic.webp", action: "Find a recipe" },
   { id: "guides", words: ["In the", "Lab"], title: "Lab guides", description: "Find experiments and equipment by department.", href: "/learn/lab-guides", image: "/images/cutouts/digital-multimeter.webp", action: "Find your lab" },
-  { id: "challenges", words: ["Team up", "Build it"], title: "Team challenges", description: "Build to a brief set by Makerbangla.", href: "/learn/challenges", image: "/images/cutouts/tt-gear-motor-pair.webp", action: "See challenges" },
+  { id: "challenges", words: ["Team up", "Build it"], title: "Team challenges", description: "Build to a brief set by MakerBangla.", href: "/learn/challenges", image: "/images/cutouts/tt-gear-motor-pair.webp", action: "See challenges" },
   { id: "competitions", words: ["Enter a", "Contest"], title: "Competitions", description: "Find engineering events in Bangladesh and abroad.", href: "/learn/competitions", image: "/images/cutouts/nema17-stepper-motor.webp", action: "Find an event" },
   { id: "cube", words: ["Route the", "Signal"], title: "Circuit Cube", description: "Rotate modules to route a signal.", href: "/learn/engineering-lab/circuit-cube", image: "/images/cutouts/ttl-74xx-ic-kit.webp", action: "Play the puzzle" },
   { id: "studio", words: ["Make a", "Circuit"], title: "Create your own circuit", description: "Start a custom build in CircuitForge.", href: "/learn/engineering-lab/create", image: "/images/cutouts/jumper-wire-set.webp", action: "Create a circuit" },
   { id: "create-recipe", words: ["Plan a", "Project"], title: "Create a circuit recipe", description: "Save a parts list and build steps for your project.", href: "/learn/recipes/create", image: "/images/cutouts/resistor-kit.webp", action: "Create a recipe" },
   { id: "insights", words: ["Tech", "Insights"], title: "Tech insights", description: "Read about the tools behind your next build.", href: "/blog", image: "/images/cutouts/esp32-devkit-v1.webp", action: "Read articles" },
 ];
+
+function Glyph({ path }: { path: string }) {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4 shrink-0 fill-brand-strong"><path d={path} /></svg>;
+}
 
 function FooterLinks({ links }: { links: { href: string; label: string }[] }) {
   return <ul>{links.map(({ href, label }) => <li key={href}><Link href={href} className={link}>{label}</Link></li>)}</ul>;
@@ -128,6 +134,8 @@ export async function SiteFooter() {
               <a href={`tel:${site.phoneIntl}`} className={link}><Phone aria-hidden="true" className="size-4 shrink-0 text-brand-strong" /> {site.phone}</a>
               <a href={`mailto:${site.email}`} className={`${link} max-w-full`}><Mail aria-hidden="true" className="size-4 shrink-0 text-brand-strong" /> <span className="min-w-0 wrap-anywhere">{site.email}</span></a>
               <p className="flex items-start gap-2 pt-1 leading-relaxed"><MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-brand-strong" /> {site.address.street}, {site.address.city}</p>
+              <a href={site.social.facebook} target="_blank" rel="noopener noreferrer" className={`${link} pt-1`}><Glyph path={siFacebook.path} /> Facebook</a>
+              <a href={site.projects} target="_blank" rel="noopener noreferrer" className={link}><Glyph path={siInstructables.path} /> Our projects on Instructables</a>
             </address>
           </div>
         </div>
@@ -141,8 +149,9 @@ export async function SiteFooter() {
               </span>
             </p>
             <nav aria-label="Footer legal" className="flex flex-wrap gap-x-3 sm:gap-x-4">
-              <Link href="/privacy" className={`${link} text-xs`}>Privacy Policy</Link>
-              <Link href="/terms" className={`${link} text-xs`}>Terms of Use</Link>
+              <Link href="/policies#privacy" className={`${link} text-xs`}>Privacy Policy</Link>
+              <Link href="/policies#terms" className={`${link} text-xs`}>Terms &amp; Conditions</Link>
+              <Link href="/policies" className={`${link} text-xs`}>All policies</Link>
               <a href="/sitemap.xml" className={`${link} text-xs`}>Sitemap</a>
             </nav>
           </div>

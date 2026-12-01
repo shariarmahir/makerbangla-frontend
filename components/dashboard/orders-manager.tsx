@@ -670,7 +670,7 @@ function OrderDetail({ o, others, act, exec, team, products, canRefund, onReject
         {o.payments.length > 0 && <Btn onClick={() => act.preview({ kind: "receipt", order: o })}>View payment receipt</Btn>}
         {o.status !== "pending" && o.status !== "cancelled" && o.delivery.id !== "pickup" && <Btn onClick={() => act.preview({ kind: "challan", order: o })}>View delivery challan</Btn>}
         {o.customer.email && (
-          <a href={mailto(o.customer.email, `Your Makerbangla order ${o.id}`, `Hi ${o.customer.name},\n\nThank you for your order ${o.id}.\nTotal: ${bdt(o.total)} · Paid: ${bdt(p)} · Due: ${bdt(due)}\nStatus: ${statusLabel[o.status]}${o.courier ? `\nCourier: ${o.courier.name}${o.courier.tracking ? ` (${o.courier.tracking})` : ""}` : ""}\n\nTrack it any time at makerbangla.com/track\n\n— Makerbangla`)} className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-white px-4 text-[13px] font-bold text-tile-navy ring-1 ring-line hover:bg-soft">
+          <a href={mailto(o.customer.email, `Your MakerBangla order ${o.id}`, `Hi ${o.customer.name},\n\nThank you for your order ${o.id}.\nTotal: ${bdt(o.total)} · Paid: ${bdt(p)} · Due: ${bdt(due)}\nStatus: ${statusLabel[o.status]}${o.courier ? `\nCourier: ${o.courier.name}${o.courier.tracking ? ` (${o.courier.tracking})` : ""}` : ""}\n\nTrack it any time at makerbangla.com/track\n\n— MakerBangla`)} className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-white px-4 text-[13px] font-bold text-tile-navy ring-1 ring-line hover:bg-soft">
             <Icon name="mail-check" className="size-4 text-brand" /> Email customer
           </a>
         )}
@@ -786,7 +786,7 @@ function Quotes({ quotes, exec, isAdmin, canEmail, pending, onPreview }: { quote
               <Btn size="sm" onClick={() => onPreview({ kind: "quotation", quote: q })}>View quotation</Btn>
               {canEmail && q.customer.email && !q.sample && q.status !== "draft" && <Btn size="sm" disabled={pending} onClick={() => exec(() => emailDocument("quotation", q.id))}><Icon name="mail-check" className="size-3.5 text-brand" /> Email PDF</Btn>}
               {isAdmin && q.status === "draft" && <Btn size="sm" tone="accent" disabled={pending} onClick={() => exec(() => setQuoteStatus({ id: q.id, status: "approved" }), "Quotation approved")}>Approve</Btn>}
-              {isAdmin && q.status === "approved" && <Btn size="sm" tone="soft" disabled={pending} onClick={() => exec(() => setQuoteStatus({ id: q.id, status: "sent" }), "Marked as sent outside Makerbangla")}>Record external send</Btn>}
+              {isAdmin && q.status === "approved" && <Btn size="sm" tone="soft" disabled={pending} onClick={() => exec(() => setQuoteStatus({ id: q.id, status: "sent" }), "Marked as sent outside MakerBangla")}>Record external send</Btn>}
               {isAdmin && q.status === "sent" && <Btn size="sm" tone="accent" disabled={pending} onClick={() => exec(() => setQuoteStatus({ id: q.id, status: "accepted" }), "Customer acceptance recorded")}>Record acceptance</Btn>}
               {isAdmin && q.status === "draft" && <ConfirmButton size="icon" label="Delete quotation" onConfirm={() => exec(() => deleteQuote({ id: q.id }), "Quotation deleted")} className="ml-auto" />}
             </div>

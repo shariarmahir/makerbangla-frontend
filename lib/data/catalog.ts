@@ -496,7 +496,7 @@ export const products: Product[] = [
 
   // ── Lab Trainers & Kits
   {
-    slug: "arduino-starter-kit", name: "Arduino Starter Kit for Students", sku: "MB-KIT-001", brand: "Makerbangla",
+    slug: "arduino-starter-kit", name: "Arduino Starter Kit for Students", sku: "MB-KIT-001", brand: "MakerBangla",
     category: "kits", price: 3200, oldPrice: 3600, stock: 60, departments: ["EEE", "CSE", "ME", "BME"], voltage: "5V",
     interfaces: ["GPIO", "Analog", "I2C", "PWM", "USB"], applications: ["Embedded Systems", "Robotics"],
     tags: ["starter kit", "beginner", "arduino", "#learn"],

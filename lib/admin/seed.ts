@@ -174,7 +174,7 @@ export function seed(): Db {
 
   return {
     version: 1,
-    profile: { name: "Super Admin", title: "Makerbangla · Kandari Lab" },
+    profile: { name: "Super Admin", title: "MakerBangla · Kandari Lab" },
     employees: team.map((t, i) => ({
       ...t, access: [...t.access], email: `${t.username.split(".")[0]}@example.com`, phone: `0170002000${i}`,
       passwordHash: locked(), sessionVersion: 1, active: true, createdAt: ago(200 - i * 40).toISOString(), sample: true,

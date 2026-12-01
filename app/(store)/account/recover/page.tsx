@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { MemberRecoveryForm } from "@/components/account/member-form";
 
 export const metadata: Metadata = {
-  title: "Reset your Makerbangla password",
+  title: "Reset your MakerBangla password",
   robots: { index: false, follow: true },
   referrer: "no-referrer",
 };

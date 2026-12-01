@@ -86,10 +86,10 @@ async function CompetitionDetails({ params, searchParams }: Props) {
         <aside className="grid gap-3">
           <section aria-labelledby="event-next-steps" className="rounded-2xl border border-line bg-soft p-5 sm:p-7">
             <h2 id="event-next-steps" className="text-xl font-black tracking-tight text-ink">How to take part</h2>
-            <p className="mt-2 leading-relaxed text-ink-2">{registration?.nextStep ?? "Open registration details with your Makerbangla account."}</p>
+            <p className="mt-2 leading-relaxed text-ink-2">{registration?.nextStep ?? "Open registration details with your MakerBangla account."}</p>
             <p className="mt-3 text-sm leading-relaxed text-subtle">The organizer handles registration. Check its latest rules, dates and requirements before applying.</p>
             <a href={`mailto:${site.email}?subject=${helpSubject}`} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-bold text-brand-strong hover:underline focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-brand">
-              <Mail aria-hidden className="size-4" /> Ask Makerbangla about this listing
+              <Mail aria-hidden className="size-4" /> Ask MakerBangla about this listing
             </a>
           </section>
         </aside>

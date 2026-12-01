@@ -9,7 +9,7 @@ import { recipes } from "@/lib/data/learning";
 import { recipeTopic } from "@/lib/learning-hub/content";
 
 const title = "Circuit recipes";
-const description = "Find a circuit or engineering project by topic and skill level. Each Makerbangla recipe includes build steps and a parts list.";
+const description = "Find a circuit or engineering project by topic and skill level. Each MakerBangla recipe includes build steps and a parts list.";
 
 export const metadata: Metadata = {
   title,

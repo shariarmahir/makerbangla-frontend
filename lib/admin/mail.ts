@@ -2,7 +2,7 @@ import "server-only";
 import { UserError } from "./action";
 
 /**
- * Outgoing email. With RESEND_API_KEY and MAIL_FROM set (e.g. `Makerbangla <hello@makerbangla.com>`), messages are sent
+ * Outgoing email. With RESEND_API_KEY and MAIL_FROM set (e.g. `MakerBangla <hello@makerbangla.com>`), messages are sent
  * from the server through Resend's HTTP API. Without them nothing leaves the server: the dashboard opens the user's
  * mail app with the message filled in, and the log records it as "opened in mail app".
  */

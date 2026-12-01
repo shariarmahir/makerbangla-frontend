@@ -13,8 +13,8 @@ import { competitions } from "@/lib/challenges/catalog";
 import { listPublishedChallenges } from "@/lib/challenges/published";
 
 export const metadata: Metadata = {
-  title: "Sign in to Makerbangla",
-  description: "Sign in to your Makerbangla engineering account.",
+  title: "Sign in to MakerBangla",
+  description: "Sign in to your MakerBangla engineering account.",
   alternates: { canonical: "/account" },
   robots: { index: false, follow: true },
 };

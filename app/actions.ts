@@ -28,22 +28,12 @@ export async function subscribe(_: SubscribeState, form: FormData): Promise<Subs
   if (!newsletterHits.take(clientIp(await headers()))) return { ok: false, message: "Please try again in a few minutes." };
   if (email.length > 254 || !EMAIL.test(email)) return { ok: false, message: "Please enter a valid email address." };
 
-  const api = process.env.API_URL ?? (process.env.NODE_ENV === "development" ? "http://127.0.0.1:4000" : undefined);
-  if (!api) return { ok: false, message: "Newsletter sign-up opens soon — follow us on WhatsApp for updates." };
-
-  try {
-    const res = await fetch(new URL("/newsletter", api), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email }),
-      signal: AbortSignal.timeout(5000),
-      cache: "no-store",
-    });
-    if (!res.ok) throw new Error(String(res.status));
-    return { ok: true, message: "Thanks for subscribing!" };
-  } catch {
-    return { ok: false, message: "We couldn't subscribe you right now. Please try again." };
-  }
+  if (!hasBackend()) return { ok: false, message: "Newsletter sign-up opens soon — follow us on WhatsApp for updates." };
+  // Through backendRequest so the API sees the visitor's IP (internal key), not this server's, for its rate limits.
+  const result = await backendRequest<null>("/newsletter", { body: { email } });
+  return result.ok
+    ? { ok: true, message: "Thanks for subscribing!" }
+    : { ok: false, message: result.status === 429 ? "Please try again in a few minutes." : "We couldn't subscribe you right now. Please try again." };
 }
 
 // ——— Contact form ———

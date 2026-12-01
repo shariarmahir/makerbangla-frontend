@@ -146,9 +146,9 @@ export function CompetitionDirectory({ items }: { items: readonly Competition[] 
       )}
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4">
-        <p className="max-w-2xl text-sm leading-relaxed text-subtle">Confirm dates, fees and eligibility with the organizer before applying. For changes or new listings, email Makerbangla.</p>
-        <a href={`mailto:${site.email}?subject=Makerbangla%20competition%20directory`} className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-bold text-brand-strong hover:underline focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-brand">
-          <Mail aria-hidden className="size-4" /> Email Makerbangla
+        <p className="max-w-2xl text-sm leading-relaxed text-subtle">Confirm dates, fees and eligibility with the organizer before applying. For changes or new listings, email MakerBangla.</p>
+        <a href={`mailto:${site.email}?subject=MakerBangla%20competition%20directory`} className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-bold text-brand-strong hover:underline focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-brand">
+          <Mail aria-hidden className="size-4" /> Email MakerBangla
         </a>
       </div>
     </section>
