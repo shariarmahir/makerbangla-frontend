@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { hasBackend } from "@/lib/backend";
 import { authenticateMember, endMemberSession, requestAccount } from "./service";
 import { learningDestination, type AccountFormState } from "./profile";
 
@@ -20,6 +21,9 @@ function finishMemberAccess(form: FormData): AccountFormState {
   redirect(destination ?? "/account");
 }
 
+/** Customer accounts live in the backend; until it is connected, say so and point the team to their own sign-in. */
+const accountsClosed: AccountFormState = { error: "Customer accounts open soon. Shop owner or team member? Use Team login at makerbangla.com/admin." };
+
 function validLength({ email, password }: ReturnType<typeof credentials>): AccountFormState {
   if (email.length > 254) return { error: "Enter a valid email address.", fields: { email: "Use at most 254 characters." } };
   if (password.length > 128) return { error: "Check your password.", fields: { password: "Use at most 128 characters." } };
@@ -27,6 +31,7 @@ function validLength({ email, password }: ReturnType<typeof credentials>): Accou
 }
 
 export async function memberSignIn(_: AccountFormState, form: FormData): Promise<AccountFormState> {
+  if (!hasBackend() && process.env.NODE_ENV === "production") return accountsClosed;
   const data = credentials(form);
   const invalid = validLength(data);
   if (invalid) return invalid;
@@ -36,6 +41,7 @@ export async function memberSignIn(_: AccountFormState, form: FormData): Promise
 }
 
 export async function memberSignUp(_: AccountFormState, form: FormData): Promise<AccountFormState> {
+  if (!hasBackend() && process.env.NODE_ENV === "production") return accountsClosed;
   const data = credentials(form);
   const invalid = validLength(data);
   if (invalid) return invalid;
