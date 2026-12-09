@@ -64,7 +64,14 @@ export async function proxy(request: NextRequest) {
   // Signed out: with a private sign-in address the dashboard simply doesn't exist (no redirect that reveals it).
   if (section === "dashboard") {
     const token = request.cookies.get(SESSION_COOKIE)?.value;
-    if (hasBackend() ? Boolean(token) : verifySession(token)) return;
+    let signedIn = hasBackend() ? Boolean(token) : verifySession(token);
+    // With a private sign-in address, a forged or expired backend token must get the same 404 as no token at all
+    // (the pages stream, so their own check can no longer change the status). If the API is down, let the page decide.
+    if (signedIn && teamPath && hasBackend()) {
+      const me = await backendRequest<unknown>("/admin/auth/me", { token });
+      signedIn = me.ok || (me.status !== 401 && me.status !== 403 && me.status !== 404);
+    }
+    if (signedIn) return;
     return teamPath ? notFound(request) : NextResponse.redirect(new URL("/account/team", request.url));
   }
   // Only detail pages are checked below (index pages such as /blog have their own route).
