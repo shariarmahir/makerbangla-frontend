@@ -27,6 +27,12 @@ export const orderStatuses = ["pending", "confirmed", "packed", "shipped", "deli
 export type OrderStatus = (typeof orderStatuses)[number];
 /** How each status reads on screen: website orders arrive as "New" and wait for the owner's approval. */
 export const statusLabel: Record<OrderStatus, string> = { pending: "New", confirmed: "Approved", packed: "Packed", shipped: "On the way", delivered: "Delivered", cancelled: "Cancelled" };
+
+/** Money received on an order and not yet refunded. It must be 0 before the order can be cancelled. */
+export const moneyLeft = (o: Pick<DashOrder, "payments" | "refunds">) =>
+  Math.max(0, o.payments.reduce((n, p) => n + p.amount, 0) - (o.refunds ?? []).reduce((n, r) => n + r.amount, 0));
+/** Same rule as the backend: sample orders, new orders with no payment, and cancelled orders with no money left on them. */
+export const canDeleteOrder = (o: DashOrder) => !!o.sample || (o.status === "pending" && !o.payments.length) || (o.status === "cancelled" && moneyLeft(o) === 0);
 export const couriers = ["Pathao", "Steadfast", "RedX", "Sundarban", "SA Paribahan", "eCourier", "Own rider"] as const;
 export type Payment = { amount: number; method: string; at: string; by?: string };
 export type OrderRefund = { id: string; amount: number; method: string; reference: string; reason: string; at: string; by: string };

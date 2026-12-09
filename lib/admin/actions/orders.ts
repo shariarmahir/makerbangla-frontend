@@ -7,10 +7,10 @@ import { z } from "zod";
 import { normalizeBdPhone } from "@/lib/order";
 import { getDeliveryOptions } from "@/lib/delivery";
 import { deliveryIds } from "@/lib/site";
-import { dhakaDate } from "@/lib/utils";
+import { bdt, dhakaDate } from "@/lib/utils";
 import { idOf, money, run, str, UserError, teamMutation, teamRequest } from "../action";
 import { log, mutate } from "../db";
-import { couriers, orderStatuses, type DashOrder, type OrderJournalEntry, type OrderRefund, type OrderStatus } from "../types";
+import { canDeleteOrder, couriers, moneyLeft, orderStatuses, type DashOrder, type OrderJournalEntry, type OrderRefund, type OrderStatus } from "../types";
 
 const byId = (db: { orders: DashOrder[] }, id: string) => {
   const o = db.orders.find((x) => x.id === id);
@@ -55,7 +55,10 @@ export async function approveOrders(input: { ids: string[] }) {
   );
 }
 
-/** Owner decision: reject a new order, or cancel an open one, with a reason the team can see. */
+/**
+ * Owner decision: reject a new order, cancel an open one, or record a return of a delivered one — with a reason the
+ * team can see. Every payment must be refunded (and recorded) first.
+ */
 export async function cancelOrder(input: { id: string; reason: string; returned?: boolean }) {
   if (hasBackend()) {
     const result = await teamMutation<null>(`/orders/${encodeURIComponent(input.id)}/cancel`, input, "POST");
@@ -65,10 +68,13 @@ export async function cancelOrder(input: { id: string; reason: string; returned?
   return run("admin", z.object({ id: idOf, reason: str(200, 2, "Reason"), returned: z.boolean().optional() }), input, ({ id, reason, returned }, user) =>
     mutate((db) => {
       const o = byId(db, id);
-      if (o.status === "delivered" || o.status === "cancelled") throw new UserError(`This order is already ${o.status}.`);
-      if (o.payments.length) throw new UserError("This order has a recorded payment and requires refund reconciliation.");
+      if (o.status === "cancelled") throw new UserError("This order is already cancelled.");
+      const owed = moneyLeft(o);
+      if (owed > 0) throw new UserError(`Record the refund of ${bdt(owed)} for this order before cancelling it.`);
       if (o.status === "shipped" && !returned) throw new UserError("Confirm the parcel is back in stock before cancelling.");
-      const verb = o.status === "pending" ? "rejected" : "cancelled";
+      if (o.status === "delivered" && !returned) throw new UserError("Confirm the customer returned the items before recording the return.");
+      const verb = o.status === "pending" ? "rejected" : o.status === "delivered" ? "recorded a return of" : "cancelled";
+      if (o.status === "delivered") record(o, "tracking", user.name, "Recorded the customer return; the items are back in stock.");
       o.cancelReason = reason;
       stamp(o, "cancelled", user.name, reason);
       log(db, user.name, `${verb} ${o.id}`);
@@ -172,7 +178,7 @@ export async function recordOrderRefund(orderId: string, input: Pick<OrderRefund
   return teamMutation<OrderRefund>(`/orders/${encodeURIComponent(orderId)}/refunds`, input, "POST");
 }
 
-/** Deleting changes the books, so only the super admin can do it. */
+/** Deleting changes the books, so only the super admin can do it, and only where no money is left on the order. */
 export async function deleteOrders(input: { ids: string[] }) {
   if (hasBackend()) {
     const result = await teamMutation<null>("/orders/delete", input, "POST");
@@ -181,23 +187,30 @@ export async function deleteOrders(input: { ids: string[] }) {
   }
   return run("admin", z.object({ ids }), input, ({ ids }, user) =>
     mutate((db) => {
-      if (db.orders.some((o) => ids.includes(o.id) && !o.sample && (o.status !== "pending" || o.payments.length))) throw new UserError("Approved and cancelled orders are retained in the order journal.");
-      const before = db.orders.length;
+      const picked = db.orders.filter((o) => ids.includes(o.id));
+      if (!picked.length) throw new UserError("Those orders no longer exist.");
+      if (!picked.every(canDeleteOrder)) throw new UserError("Only new orders without payments, and cancelled orders with every payment refunded, can be deleted. Cancel the order first.");
       db.orders = db.orders.filter((o) => !ids.includes(o.id));
-      log(db, user.name, `deleted ${before - db.orders.length} order(s)`);
+      log(db, user.name, `deleted ${picked.length} order${picked.length === 1 ? "" : "s"}`);
       return null;
     }),
   );
 }
 
+/** Removes every cancelled order that has no money left on it. */
 export async function clearCancelled() {
-  if (hasBackend()) return teamMutation<number>("/orders/clear-cancelled", undefined, "POST");
+  if (hasBackend()) {
+    const result = await teamMutation<number>("/orders/clear-cancelled", undefined, "POST");
+    if (result.ok) updateTag("catalog");
+    return result;
+  }
   return run("admin", z.null(), null, (_, user) =>
     mutate((db) => {
-      const n = db.orders.filter((o) => o.status === "cancelled" && o.sample).length;
-      db.orders = db.orders.filter((o) => o.status !== "cancelled" || !o.sample);
-      log(db, user.name, `cleared ${n} cancelled order(s)`);
-      return n;
+      const gone = db.orders.filter((o) => o.status === "cancelled" && canDeleteOrder(o));
+      if (!gone.length) return 0;
+      db.orders = db.orders.filter((o) => !gone.includes(o));
+      log(db, user.name, `cleared ${gone.length} cancelled order${gone.length === 1 ? "" : "s"}`);
+      return gone.length;
     }),
   );
 }
@@ -298,7 +311,7 @@ export async function deleteQuote(input: { id: string }) {
   if (hasBackend()) return teamMutation<null>(`/quotes/${encodeURIComponent(input.id)}`, undefined, "DELETE");
   return run("admin", z.object({ id: idOf }), input, ({ id }, user) =>
     mutate((db) => {
-      if (!db.quotes.some((q) => q.id === id && q.status === "draft")) throw new UserError("Only draft quotations can be deleted.");
+      if (!db.quotes.some((q) => q.id === id)) throw new UserError("That quotation no longer exists.");
       db.quotes = db.quotes.filter((q) => q.id !== id);
       log(db, user.name, `deleted quotation ${id}`);
       return null;

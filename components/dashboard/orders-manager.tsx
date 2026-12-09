@@ -3,9 +3,9 @@
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import { X } from "lucide-react";
-import { addOrderNote, addPayment, advanceOrders, approveOrders, assignOrders, cancelOrder, createQuote, deleteOrders, deleteQuote, recordOrderRefund, setQuoteStatus, updateOrderTracking } from "@/lib/admin/actions/orders";
+import { addOrderNote, addPayment, advanceOrders, approveOrders, assignOrders, cancelOrder, clearCancelled, createQuote, deleteOrders, deleteQuote, recordOrderRefund, setQuoteStatus, updateOrderTracking } from "@/lib/admin/actions/orders";
 import { mailto } from "@/lib/admin/pdf";
-import { couriers, orderStatuses, statusLabel, type DashOrder, type OrderStatus, type Quote } from "@/lib/admin/types";
+import { canDeleteOrder, couriers, moneyLeft, orderStatuses, statusLabel, type DashOrder, type OrderStatus, type Quote } from "@/lib/admin/types";
 import { bdt, cn, dhakaDate } from "@/lib/utils";
 import type { DeliveryOption } from "@/lib/site";
 import { Icon, type IconName } from "./icon";
@@ -52,8 +52,6 @@ const age = (iso: string, now: number | null) => {
   const m = Math.max(0, Math.round((now - Date.parse(iso)) / 60_000));
   return m < 60 ? `${m}m` : m < 1440 ? `${Math.floor(m / 60)}h` : `${Math.floor(m / 1440)}d`;
 };
-
-const canDeleteOrder = (o: DashOrder) => !!o.sample || (o.status === "pending" && !o.payments.length);
 
 export function OrdersManager({ orders, quotes, products, customers, deliveryOptions, team, isAdmin, canEmail, canRefund, canAssignTasks, me }: { orders: DashOrder[]; quotes: Quote[]; products: PickProduct[]; customers: KnownCustomer[]; deliveryOptions: DeliveryOption[]; team: Member[]; isAdmin: boolean; canEmail: boolean; canRefund: boolean; canAssignTasks: boolean; me: string }) {
   const params = useSearchParams();
@@ -140,7 +138,7 @@ export function OrdersManager({ orders, quotes, products, customers, deliveryOpt
       <Modal open={!!ship} onOpenChange={(o) => !o && setShip(null)} title={ship && ship.length > 1 ? `Ship ${ship.length} orders` : "Hand over to courier"}>
         {ship && <ShipForm ids={ship} exec={exec} pending={pending} onDone={() => setShip(null)} />}
       </Modal>
-      <Modal open={!!reject} onOpenChange={(o) => !o && setReject(null)} title={reject ? `${reject.status === "pending" ? "Reject" : "Cancel"} ${reject.id}` : ""}>
+      <Modal open={!!reject} onOpenChange={(o) => !o && setReject(null)} title={reject ? `${reject.status === "pending" ? "Reject" : reject.status === "delivered" ? "Record a return of" : "Cancel"} ${reject.id}` : ""}>
         {reject && <RejectForm o={reject} exec={exec} pending={pending} onDone={() => setReject(null)} />}
       </Modal>
       <Modal open={!!task && canAssignTasks} onOpenChange={(o) => !o && setTask(null)} title={task ? `Task for ${task.id}` : ""}>
@@ -292,6 +290,7 @@ function OrderList({ orders, act, exec, team, onShip, initial }: { orders: DashO
   const toShip = sel.filter((o) => nextStep(o)?.ship);
   const assignable = sel.filter((o) => o.status !== "cancelled" && o.status !== "delivered");
   const done = () => setPicked([]);
+  const clearable = orders.filter((o) => o.status === "cancelled" && canDeleteOrder(o)).length;
 
   return (
     <Card>
@@ -301,7 +300,8 @@ function OrderList({ orders, act, exec, team, onShip, initial }: { orders: DashO
             {s === "all" ? "All" : statusLabel[s]} <span className="tabular-nums opacity-70">{s === "all" ? orders.length : counts[s]}</span>
           </button>
         ))}
-        <Btn size="sm" className="ml-auto" disabled={!shown.length} onClick={() => download("orders.csv", toCsv([
+        {act.isAdmin && clearable > 0 && <ConfirmButton label={`Clear cancelled · ${clearable}`} confirm={`Remove ${plural(clearable, "order")}`} onConfirm={() => exec(() => clearCancelled(), "Cancelled orders cleared")} className="ml-auto" />}
+        <Btn size="sm" className={cn(!(act.isAdmin && clearable > 0) && "ml-auto")} disabled={!shown.length} onClick={() => download("orders.csv", toCsv([
           ["Order", "Date", "Customer", "Items", "Total", "Paid", "Status", "Tracking"],
           ...shown.map((order) => [order.id, order.createdAt, order.customer.name, order.lines.map((line) => `${line.qty} × ${line.name}${line.sku ? ` (${line.sku})` : ""}`).join(", "), order.total, paid(order), statusLabel[order.status], order.courier?.tracking]),
         ]))}>Export results</Btn>
@@ -468,7 +468,7 @@ function RejectForm({ o, exec, pending, onDone }: { o: DashOrder; exec: Exec; pe
       onSubmit={async (e) => {
         e.preventDefault();
         const returned = new FormData(e.currentTarget).has("returned");
-        const r = await exec(() => cancelOrder({ id: o.id, reason, returned }), o.status === "pending" ? "Order rejected" : "Order cancelled");
+        const r = await exec(() => cancelOrder({ id: o.id, reason, returned }), o.status === "pending" ? "Order rejected" : o.status === "delivered" ? "Return recorded" : "Order cancelled");
         if (r.ok) onDone();
       }}
     >
@@ -478,12 +478,13 @@ function RejectForm({ o, exec, pending, onDone }: { o: DashOrder; exec: Exec; pe
         ))}
       </div>
       <Field label="Reason"><textarea value={reason} onChange={(e) => setReason(e.target.value)} required minLength={2} maxLength={200} className={textarea} /></Field>
-      {o.status === "shipped" && <label className="flex items-center gap-2 text-sm font-semibold text-ink">
-        <input type="checkbox" name="returned" required /> The courier returned the parcel and its items are back in stock.
+      {(o.status === "shipped" || o.status === "delivered") && <label className="flex items-start gap-2 text-sm font-semibold text-ink">
+        <input type="checkbox" name="returned" required className="mt-1 size-4 shrink-0 accent-[var(--color-tile-navy)]" />
+        {o.status === "shipped" ? "The courier returned the parcel and its items are back in stock." : "The customer returned the items. They go back into stock."}
       </label>}
       <div className="flex justify-end gap-2">
         <Btn onClick={onDone}>Keep order</Btn>
-        <Btn type="submit" tone="danger" disabled={pending || reason.trim().length < 2}><Icon name="ban" className="size-4" /> {o.status === "pending" ? "Reject order" : "Cancel order"}</Btn>
+        <Btn type="submit" tone="danger" disabled={pending || reason.trim().length < 2}><Icon name="ban" className="size-4" /> {o.status === "pending" ? "Reject order" : o.status === "delivered" ? "Record return" : "Cancel order"}</Btn>
       </div>
     </form>
   );
@@ -530,6 +531,7 @@ function RefundForm({ order, maximum, pending, exec }: { order: DashOrder; maxim
 function OrderDetail({ o, others, act, exec, team, products, canRefund, onReject, onTask, onDeleted }: { o: DashOrder; others: DashOrder[]; act: Actions; exec: Exec; team: Member[]; products: PickProduct[]; canRefund: boolean; onReject: () => void; onTask?: () => void; onDeleted: () => void }) {
   const p = paid(o), due = o.status === "cancelled" ? 0 : Math.max(0, o.total - p);
   const refunded = (o.refunds ?? []).reduce((total, refund) => total + refund.amount, 0);
+  const owed = moneyLeft(o);
   const step = nextStep(o);
   const at = (s: OrderStatus) => o.history.findLast((h) => h.status === s);
   const stages = o.delivery.id === "pickup" ? flow.filter((status) => status !== "shipped") : flow;
@@ -555,11 +557,22 @@ function OrderDetail({ o, others, act, exec, team, products, canRefund, onReject
       {o.status === "cancelled" && <p className="rounded-xl bg-tile-coral/10 px-3 py-2 text-[12.5px] font-bold text-sale">Cancelled{o.cancelReason && ` — ${o.cancelReason}`}</p>}
 
       {/* Next action */}
+      {act.isAdmin && o.status === "delivered" && (
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-soft p-3">
+          <span className="px-1 text-[12.5px] font-bold text-subtle">Delivered. If the customer sends it back, or this was a test order, record a return.</span>
+          {!owed && <Btn size="sm" tone="danger" className="ml-auto" onClick={onReject}>Record return</Btn>}
+        </div>
+      )}
+      {act.isAdmin && owed > 0 && o.status !== "cancelled" && (
+        <p className="rounded-xl bg-tile-butter/60 px-3 py-2 text-[12.5px] font-bold text-tile-navy">
+          {canRefund ? `To ${o.status === "delivered" ? "record a return" : "cancel"}, first refund the ${bdt(owed)} paid with “Record a refund” below.` : `This order has ${bdt(owed)} paid, so it can't be cancelled until that payment is refunded.`}
+        </p>
+      )}
       {o.status !== "cancelled" && o.status !== "delivered" && (
         <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-tile-navy p-3 text-white">
           <span className="px-1 text-[12.5px] font-bold text-white/80">{o.status === "pending" ? (act.isAdmin ? "New order — approve to start packing." : "Waiting for the owner's approval.") : `Next: ${step?.label}`}</span>
           <span className="ml-auto flex gap-2">
-            {act.isAdmin && p <= refunded && <Btn size="sm" tone="danger" className="bg-white/10 text-white hover:bg-tile-coral" onClick={onReject}>{o.status === "pending" ? "Reject" : o.status === "shipped" ? "Record return" : "Cancel"}</Btn>}
+            {act.isAdmin && !owed && <Btn size="sm" tone="danger" className="bg-white/10 text-white hover:bg-tile-coral" onClick={onReject}>{o.status === "pending" ? "Reject" : o.status === "shipped" ? "Record return" : "Cancel"}</Btn>}
             {o.status === "pending" ? act.isAdmin && <Btn size="sm" tone="accent" disabled={act.pending} onClick={() => act.approve([o.id])}>Approve</Btn> : step && <Btn size="sm" tone="accent" disabled={act.pending} onClick={() => act.advance(o)}>{step.label}</Btn>}
           </span>
         </div>
@@ -789,7 +802,7 @@ function Quotes({ quotes, exec, isAdmin, canEmail, pending, onPreview }: { quote
               {isAdmin && q.status === "draft" && <Btn size="sm" tone="accent" disabled={pending} onClick={() => exec(() => setQuoteStatus({ id: q.id, status: "approved" }), "Quotation approved")}>Approve</Btn>}
               {isAdmin && q.status === "approved" && <Btn size="sm" tone="soft" disabled={pending} onClick={() => exec(() => setQuoteStatus({ id: q.id, status: "sent" }), "Marked as sent outside MakerBangla")}>Record external send</Btn>}
               {isAdmin && q.status === "sent" && <Btn size="sm" tone="accent" disabled={pending} onClick={() => exec(() => setQuoteStatus({ id: q.id, status: "accepted" }), "Customer acceptance recorded")}>Record acceptance</Btn>}
-              {isAdmin && q.status === "draft" && <ConfirmButton size="icon" label="Delete quotation" onConfirm={() => exec(() => deleteQuote({ id: q.id }), "Quotation deleted")} className="ml-auto" />}
+              {isAdmin && <ConfirmButton size="icon" label="Delete quotation" onConfirm={() => exec(() => deleteQuote({ id: q.id }), "Quotation deleted")} className="ml-auto" />}
             </div>
           </Card>
         );
