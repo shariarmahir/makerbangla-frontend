@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { learningDestination, memberAccessPath } from "@/lib/account/profile";
 import { MEMBER_COOKIE_NAME, readMemberSession } from "@/lib/account/service";
 import { SESSION_COOKIE, verifySession } from "@/lib/admin/session";
+import { privateTeamPath } from "@/lib/admin/team-path";
 import { backendRequest, hasBackend } from "@/lib/backend";
 import { articles } from "@/lib/data/articles";
 import { products } from "@/lib/data/catalog";
@@ -40,15 +41,34 @@ function privateLearningResponse(response: NextResponse) {
   return response;
 }
 
+const notFound = (request: NextRequest) => {
+  const response = NextResponse.rewrite(new URL("/_not-found", request.url), { status: 404 });
+  response.headers.set("Cache-Control", "private, no-store");
+  return response;
+};
+
 export async function proxy(request: NextRequest) {
   const [, section = "", slug = "", ...rest] = request.nextUrl.pathname.split("/");
+  const teamPath = privateTeamPath();
+
+  // Team sign-in at its private address (TEAM_SIGNIN_PATH); the public one then doesn't exist.
+  if (teamPath && request.nextUrl.pathname.toLowerCase() === teamPath) {
+    const response = NextResponse.rewrite(new URL("/account/team", request.url));
+    response.headers.set("Cache-Control", "private, no-store");
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
+    return response;
+  }
+  if (section === "account" && slug === "team") return teamPath ? notFound(request) : undefined;
 
   // The backend owns its session. Dashboard pages and actions verify it before returning any private data.
+  // Signed out: with a private sign-in address the dashboard simply doesn't exist (no redirect that reveals it).
   if (section === "dashboard") {
     const token = request.cookies.get(SESSION_COOKIE)?.value;
     if (hasBackend() ? Boolean(token) : verifySession(token)) return;
-    return NextResponse.redirect(new URL("/account/team", request.url));
+    return teamPath ? notFound(request) : NextResponse.redirect(new URL("/account/team", request.url));
   }
+  // Only detail pages are checked below (index pages such as /blog have their own route).
+  if (!["products", "learn", "blog"].includes(section) || (section !== "learn" && !slug)) return;
   if (section === "products" && hasBackend() && !rest.length && /^[a-z0-9-]{1,80}$/.test(slug)) {
     const result = await backendRequest<unknown>(`/products/${slug}`);
     if (!result.ok && result.status === 404) return NextResponse.rewrite(new URL("/_not-found", request.url), { status: 404 });
@@ -91,4 +111,5 @@ export async function proxy(request: NextRequest) {
   }
 }
 
-export const config = { matcher: ["/products/:slug+", "/learn/:path*", "/blog/:slug+", "/dashboard", "/dashboard/:path*"] };
+// Pages only (the private team sign-in path can be any top-level name, so every page path passes through here).
+export const config = { matcher: ["/((?!_next/|api/|media/|images/|brand/|favicon|icon|apple-icon|manifest|robots.txt|sitemap.xml|llms.txt).*)"] };

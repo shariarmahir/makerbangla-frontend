@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, ShieldCheck } from "lucide-react";
+import { ArrowUpRight, ShieldCheck } from "lucide-react";
 import { hasBackend } from "@/lib/backend";
 import { MemberAccessTabs, MemberForm } from "./member-form";
 
@@ -25,16 +25,14 @@ export function MemberPortal({ create = false, next }: { create?: boolean; next?
             ? create ? "Create your profile to use this Learning Hub feature." : "Sign in or create an account to use this Learning Hub feature."
             : create ? "Set up a MakerBangla profile for your studies, lab work, or engineering projects." : "Access your profile and get back to the Learning Hub or the shop."}</p>
           {!hasBackend() && process.env.NODE_ENV === "production" && (
-            <Link href="/account/team" className="mb-5 flex items-center gap-3 rounded-2xl bg-tile-sky/45 p-3.5 text-sm font-semibold text-tile-navy ring-1 ring-tile-sky hover:bg-tile-sky/70">
+            <p className="mb-5 flex items-center gap-3 rounded-2xl bg-tile-sky/45 p-3.5 text-sm font-semibold text-tile-navy ring-1 ring-tile-sky">
               <ShieldCheck aria-hidden className="size-5 shrink-0" />
-              <span className="flex-1">Customer accounts open soon. <b>Shop owner or team member?</b> Use Team login.</span>
-              <ArrowRight aria-hidden className="size-4 shrink-0" />
-            </Link>
+              <span className="flex-1">Customer accounts open soon.</span>
+            </p>
           )}
           <MemberForm create={create} next={next} />
           <div className="mt-6 flex flex-wrap justify-between gap-x-4 gap-y-2 border-t border-line pt-4 text-sm font-bold text-brand-strong">
             <Link href={create ? "/contact" : "/account/recover"} className="hover:underline">{create ? "Account help" : "Forgot password?"}</Link>
-            <Link href="/account/team" className="hover:underline">MakerBangla team sign-in</Link>
           </div>
         </section>
       </div>

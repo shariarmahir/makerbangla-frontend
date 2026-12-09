@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CustomerAccounts, TeamManager, type CustomerAccount } from "@/components/dashboard/team-manager";
+import { teamSignInPath } from "@/lib/admin/team-path";
 import { Card, PageHeader } from "@/components/dashboard/ui";
 import { requireUser } from "@/lib/admin/auth";
 import { readDb } from "@/lib/admin/db";
@@ -26,7 +27,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
   return (
     <>
       <PageHeader title="People & access" />
-      <TeamManager members={members} leaves={leaves} />
+      <TeamManager members={members} leaves={leaves} signInPath={teamSignInPath()} />
       <section id="customer-accounts" className="mt-6 scroll-mt-28">
         <Card title="Customer accounts" action={accounts && <form action="/dashboard/team#customer-accounts" className="flex flex-wrap gap-2">
           <input name="customer" type="search" maxLength={100} defaultValue={search} aria-label="Search customer accounts" placeholder="Customer name or email" className="min-h-9 rounded-xl border border-line px-3 text-sm text-ink" />

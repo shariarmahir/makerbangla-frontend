@@ -9,7 +9,7 @@ import { superAdminByEmail } from "./admin-account";
 import { profileOf, storedHash } from "./super-admin";
 import { sessionReady, verifyPassword } from "./session";
 import { clientIp, limiter } from "@/lib/rate-limit";
-import { demoEmployee } from "./demo";
+import { privateTeamPath } from "./team-path";
 
 /** `id` is echoed back so the form keeps what was typed (React resets forms after an action). */
 export type SignInState = { error?: string; id?: string } | null;
@@ -79,23 +79,6 @@ export async function signIn(_: SignInState, form: FormData): Promise<SignInStat
 
 export async function signOut() {
   await endSession();
-  redirect("/account/team");
-}
-
-/** One click into the employee dashboard as the sample dispatch employee — only while the store holds no real customer data. */
-export async function demoSignIn() {
-  if (hasBackend()) {
-    const result = await backendRequest<{ token: string }>("/admin/auth/demo", { method: "POST" });
-    if (!result.ok) redirect("/account/team");
-    await storeTeamToken(result.data.token);
-    redirect("/dashboard");
-  }
-  // The sample-employee demo is a development aid; the live dashboard never opens without a password.
-  if (process.env.NODE_ENV === "production") redirect("/account/team");
-  const db = await readDb();
-  const e = demoEmployee(db);
-  if (!e || !sessionReady()) redirect("/account/team");
-  await startSession({ sub: e.id, role: "staff", v: e.sessionVersion });
-  await mutate((d) => log(d, e.name, "opened the employee demo"));
-  redirect("/dashboard");
+  // Anyone can call a server action: never answer with the private sign-in address.
+  redirect(privateTeamPath() ? "/" : "/account/team");
 }

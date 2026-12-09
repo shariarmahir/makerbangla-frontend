@@ -57,7 +57,7 @@ export function CustomerAccounts({ accounts }: { accounts: CustomerAccount[] }) 
 }
 
 /** Team: create accounts (username + one-time password), set access, reset passwords, pause or remove, approve leave. */
-export function TeamManager({ members, leaves }: { members: Member[]; leaves: (Leave & { name: string; photo?: string })[] }) {
+export function TeamManager({ members, leaves, signInPath }: { members: Member[]; leaves: (Leave & { name: string; photo?: string })[]; signInPath?: string }) {
   const { pending, exec } = useAction();
   const [assign, setAssign] = useState<Member | null>(null);
   const people = members.filter((m) => m.active).map((m) => ({ id: m.id, name: m.name, photo: m.photo }));
@@ -68,7 +68,7 @@ export function TeamManager({ members, leaves }: { members: Member[]; leaves: (L
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-2">
         <Btn tone="primary" onClick={() => setEdit({ access: [] })}><Icon name="user-plus" className="size-4" /> Add team member</Btn>
-        <p className="text-[12.5px] font-semibold text-subtle">Each team member signs in at /account/team with their username or email and password.</p>
+        <p className="text-[12.5px] font-semibold text-subtle">Each team member signs in at <b className="break-all text-ink">{signInPath ?? "/account/team"}</b> with their username or email and password. Share this address only with your team.</p>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">

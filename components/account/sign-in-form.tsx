@@ -25,7 +25,7 @@ export function SignInForm() {
         <span className="mb-1.5 block text-[12.5px] font-bold text-ink">Password</span>
         <span className="relative block">
           <KeyRound aria-hidden className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-brand" />
-          <input name="password" type={show ? "text" : "password"} autoComplete="current-password" required maxLength={200} placeholder="••••••••" className={field} />
+          <input name="password" type={show ? "text" : "password"} autoComplete="current-password" required maxLength={200} placeholder="Your password" className={field} />
           <button
             type="button"
             onClick={() => setShow((s) => !s)}

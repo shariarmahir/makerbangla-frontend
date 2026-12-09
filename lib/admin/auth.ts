@@ -1,11 +1,12 @@
 import "server-only";
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { DEMO_EMPLOYEE, superAdminByKey } from "./admin-account";
 import { demoOpen } from "./demo";
 import { readDb } from "./db";
 import { profileOf } from "./super-admin";
+import { privateTeamPath } from "./team-path";
 import { SESSION_COOKIE, SESSION_TTL, signSession, verifySession, type SessionPayload } from "./session";
 import { sections, type Section, type User } from "./types";
 import { backendRequest, hasBackend } from "@/lib/backend";
@@ -40,10 +41,16 @@ export const getUser = cache(async (): Promise<User | null> => {
   return { id: e.id, role: "staff", name: e.name, title: e.designation, email: e.email, photo: e.photo, access: e.access.filter((a) => a in sections) };
 });
 
-/** For pages: signed-out users go to sign in, users without access go to their dashboard home. */
+/**
+ * For pages: signed-out users go to sign in (or, with a private sign-in address, get a 404 that doesn't reveal it —
+ * a forged or expired cookie must not be answered with the secret path), users without access go to their dashboard home.
+ */
 export async function requireUser(area?: Section | "admin") {
   const user = await getUser();
-  if (!user) redirect("/account/team");
+  if (!user) {
+    if (privateTeamPath()) notFound();
+    redirect("/account/team");
+  }
   if (area && !canAccess(user, area)) redirect("/dashboard");
   return user;
 }
