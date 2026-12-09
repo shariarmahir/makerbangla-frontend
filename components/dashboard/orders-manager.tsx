@@ -6,7 +6,8 @@ import { X } from "lucide-react";
 import { addOrderNote, addPayment, advanceOrders, approveOrders, assignOrders, cancelOrder, createQuote, deleteOrders, deleteQuote, recordOrderRefund, setQuoteStatus, updateOrderTracking } from "@/lib/admin/actions/orders";
 import { mailto } from "@/lib/admin/pdf";
 import { couriers, orderStatuses, statusLabel, type DashOrder, type OrderStatus, type Quote } from "@/lib/admin/types";
-import { bdt, cn } from "@/lib/utils";
+import { bdt, cn, dhakaDate } from "@/lib/utils";
+import type { DeliveryOption } from "@/lib/site";
 import { Icon, type IconName } from "./icon";
 import { Btn, ConfirmButton, download, Field, input, Modal, textarea, toCsv, toast, useAction } from "./kit";
 import { LinesEditor, type Line, type PickProduct } from "./lines-editor";
@@ -54,7 +55,7 @@ const age = (iso: string, now: number | null) => {
 
 const canDeleteOrder = (o: DashOrder) => !!o.sample || (o.status === "pending" && !o.payments.length);
 
-export function OrdersManager({ orders, quotes, products, customers, team, isAdmin, canEmail, canRefund, canAssignTasks, me }: { orders: DashOrder[]; quotes: Quote[]; products: PickProduct[]; customers: KnownCustomer[]; team: Member[]; isAdmin: boolean; canEmail: boolean; canRefund: boolean; canAssignTasks: boolean; me: string }) {
+export function OrdersManager({ orders, quotes, products, customers, deliveryOptions, team, isAdmin, canEmail, canRefund, canAssignTasks, me }: { orders: DashOrder[]; quotes: Quote[]; products: PickProduct[]; customers: KnownCustomer[]; deliveryOptions: DeliveryOption[]; team: Member[]; isAdmin: boolean; canEmail: boolean; canRefund: boolean; canAssignTasks: boolean; me: string }) {
   const params = useSearchParams();
   const start = params.get("tab");
   const [tab, setTab] = useState<"board" | "list" | "history" | "products" | "quotes">(start === "history" || start === "quotes" || start === "board" || start === "products" ? start : "list");
@@ -91,7 +92,7 @@ export function OrdersManager({ orders, quotes, products, customers, team, isAdm
   };
 
   const exportCsv = () =>
-    download(`orders-${new Date().toISOString().slice(0, 10)}.csv`, toCsv([["Order", "Date", "Customer", "Phone", "Delivery", "Items", "Total", "Paid", "Due", "Status", "Handled by", "Courier", "Tracking", "Source"], ...visible.map((o) => [o.id, o.createdAt.slice(0, 10), o.customer.name, o.customer.phone, o.delivery.label, o.lines.map((l) => `${l.qty}x ${l.name}`).join("; "), o.total, paid(o), o.status === "cancelled" ? 0 : o.total - paid(o), statusLabel[o.status], who(o.assignee)?.name ?? "", o.courier?.name ?? "", o.courier?.tracking ?? "", o.source])]));
+    download(`orders-${dhakaDate()}.csv`, toCsv([["Order", "Date", "Customer", "Phone", "Delivery", "Items", "Total", "Paid", "Due", "Status", "Handled by", "Courier", "Tracking", "Source"], ...visible.map((o) => [o.id, dhakaDate(o.createdAt), o.customer.name, o.customer.phone, o.delivery.label, o.lines.map((l) => `${l.qty}x ${l.name}`).join("; "), o.total, paid(o), o.status === "cancelled" ? 0 : o.total - paid(o), statusLabel[o.status], who(o.assignee)?.name ?? "", o.courier?.name ?? "", o.courier?.tracking ?? "", o.source])]));
 
   const tabs = [["list", "Orders"], ["board", "Fulfilment"], ["history", "Order journal"], ["products", "Product tracking"], ["quotes", "Quotations"]] as const;
 
@@ -153,7 +154,7 @@ export function OrdersManager({ orders, quotes, products, customers, team, isAdm
         <NewQuote products={products} exec={exec} pending={pending} onDone={() => setQuoting(false)} />
       </Modal>
       <Modal open={creating} onOpenChange={setCreating} title="New order" wide>
-        {creating && <OrderForm mode="order" products={products} customers={customers} onDone={() => setCreating(false)} />}
+        {creating && <OrderForm mode="order" products={products} customers={customers} deliveryOptions={deliveryOptions} onDone={() => setCreating(false)} />}
       </Modal>
     </div>
   );

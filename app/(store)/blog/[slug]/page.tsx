@@ -8,7 +8,7 @@ import { ArticleCard, TopicChip } from "@/components/home/tech-insights";
 import { JsonLd } from "@/components/json-ld";
 import { ProductCard } from "@/components/product/product-card";
 import { articles, formatDate, getArticle } from "@/lib/data/articles";
-import { getProduct } from "@/lib/catalog";
+import { productLookup } from "@/lib/backend";
 import { site } from "@/lib/site";
 
 export function generateStaticParams() {
@@ -29,6 +29,7 @@ export async function generateMetadata({ params }: PageProps<"/blog/[slug]">): P
 async function ArticleBody({ params }: Pick<PageProps<"/blog/[slug]">, "params">) {
   const a = getArticle((await params).slug);
   if (!a) notFound();
+  const getProduct = await productLookup();
   const parts = (a.products ?? []).map(getProduct).filter((p) => p !== undefined);
   const more = articles.filter((x) => x.slug !== a.slug).slice(0, 3);
 

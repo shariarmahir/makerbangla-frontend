@@ -5,7 +5,9 @@ import { updateTag } from "next/cache";
 
 import { z } from "zod";
 import { normalizeBdPhone } from "@/lib/order";
-import { deliveryOptions } from "@/lib/site";
+import { getDeliveryOptions } from "@/lib/delivery";
+import { deliveryIds } from "@/lib/site";
+import { dhakaDate } from "@/lib/utils";
 import { idOf, money, run, str, UserError, teamMutation, teamRequest } from "../action";
 import { log, mutate } from "../db";
 import { couriers, orderStatuses, type DashOrder, type OrderJournalEntry, type OrderRefund, type OrderStatus } from "../types";
@@ -204,7 +206,7 @@ const newOrder = z.object({
   name: str(80, 2, "Customer name"),
   phone: z.string().transform((s, ctx) => normalizeBdPhone(s) ?? (ctx.addIssue({ code: "custom", message: "Enter a valid Bangladeshi mobile number." }), z.NEVER)),
   email: z.union([z.literal(""), z.email("Enter a valid email.")]).optional(),
-  delivery: z.enum(deliveryOptions.map((d) => d.id) as [string, ...string[]]),
+  delivery: z.enum(deliveryIds),
   address: str(200).optional(),
   city: str(60).optional(),
   source: z.enum(["phone", "whatsapp", "facebook", "walk-in", "website"]),
@@ -224,9 +226,10 @@ export async function createOrder(input: unknown) {
     if (result.ok) updateTag("catalog");
     return result;
   }
-  return run("orders", newOrder, input, (d, user) =>
-    mutate((db) => {
-      const delivery = deliveryOptions.find((x) => x.id === d.delivery)!;
+  return run("orders", newOrder, input, async (d, user) => {
+    const options = await getDeliveryOptions();
+    return mutate((db) => {
+      const delivery = options.find((x) => x.id === d.delivery)!;
       const subtotal = d.lines.reduce((n, l) => n + l.price * l.qty, 0);
       if (d.discount > subtotal) throw new UserError("The discount can't be more than the items total.");
       const total = subtotal - d.discount + delivery.fee;
@@ -235,7 +238,7 @@ export async function createOrder(input: unknown) {
       const now = new Date();
       const at = now.toISOString();
       const status: OrderStatus = d.handedOver ? "delivered" : "confirmed";
-      const id = `MB-${now.toISOString().slice(2, 10).replace(/-/g, "")}-${crypto.randomUUID().slice(0, 5).toUpperCase()}`;
+      const id = `MB-${dhakaDate(now).slice(2).replace(/-/g, "")}-${crypto.randomUUID().slice(0, 5).toUpperCase()}`;
       db.orders.unshift({
         id, createdAt: now.toISOString(),
         customer: { name: d.name, phone: d.phone, ...(d.email ? { email: d.email } : {}) },
@@ -250,8 +253,8 @@ export async function createOrder(input: unknown) {
       });
       log(db, user.name, `created ${d.handedOver || d.paidNow ? "invoice" : "order"} ${id}`);
       return id;
-    }),
-  );
+    });
+  });
 }
 
 // ——— Quotations ———

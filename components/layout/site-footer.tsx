@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ChevronDown, Mail, MapPin, Phone } from "lucide-react";
-import { siFacebook, siInstructables } from "simple-icons";
+import { siFacebook } from "simple-icons";
 import { activePromos } from "@/lib/active-promos";
 import { categories, departmentNames, departments } from "@/lib/data/catalog";
 import { site } from "@/lib/site";
@@ -21,6 +21,7 @@ const learnLinks = [
   { href: "/learn", label: "Learning Hub" },
   { href: "/learn/engineering-lab", label: "CircuitForge" },
   { href: "/learn/recipes", label: "Circuit recipes" },
+  { href: "/learn/projects", label: "Maker projects" },
   { href: "/learn/lab-guides", label: "Lab guides" },
   { href: "/learn/challenges", label: "Team challenges" },
   { href: "/learn/competitions", label: "Competitions" },
@@ -135,7 +136,6 @@ export async function SiteFooter() {
               <a href={`mailto:${site.email}`} className={`${link} max-w-full`}><Mail aria-hidden="true" className="size-4 shrink-0 text-brand-strong" /> <span className="min-w-0 wrap-anywhere">{site.email}</span></a>
               <p className="flex items-start gap-2 pt-1 leading-relaxed"><MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-brand-strong" /> {site.address.street}, {site.address.city}</p>
               <a href={site.social.facebook} target="_blank" rel="noopener noreferrer" className={`${link} pt-1`}><Glyph path={siFacebook.path} /> Facebook</a>
-              <a href={site.projects} target="_blank" rel="noopener noreferrer" className={link}><Glyph path={siInstructables.path} /> Our projects on Instructables</a>
             </address>
           </div>
         </div>

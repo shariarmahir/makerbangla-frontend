@@ -38,6 +38,9 @@ function upgrade(db: Db) {
   db.mails ??= [];
   db.reviews ??= sample ? sampleReviews(Date.now()) : [];
   db.challenges ??= [];
+  db.removedChallenges ??= [];
+  db.projects ??= [];
+  db.removedProjects ??= [];
   return db;
 }
 

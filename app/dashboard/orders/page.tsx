@@ -1,3 +1,4 @@
+import { getDeliveryOptions } from "@/lib/delivery";
 import { Ring, Sparkline } from "@/components/dashboard/charts";
 import { OrdersManager } from "@/components/dashboard/orders-manager";
 import { palette } from "@/components/dashboard/palette";
@@ -39,6 +40,7 @@ export default async function OrdersPage() {
         </Kpi>
       </div>
       <OrdersManager
+        deliveryOptions={await getDeliveryOptions()}
         isAdmin={user.role === "admin"}
         canEmail={hasBackend() && canAccess(user, "documents")}
         canRefund={hasBackend() && user.role === "admin"}

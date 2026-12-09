@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { ShareLinks } from "@/components/learn/challenges/share-links";
-import { saveChallenge } from "@/lib/admin/actions/challenges";
-import { canShareCompetition, challengeEntryOptions, competitionPath, competitions, teamChallengePath, teamChallenges, type ManagedChallenge } from "@/lib/challenges/catalog";
-import { Btn, Field, input, Modal, textarea, useAction } from "./kit";
+import { deleteChallenge, saveChallenge } from "@/lib/admin/actions/challenges";
+import { canShareCompetition, challengeEntryOptions, competitionPath, competitions, teamChallengePath, type ManagedChallenge } from "@/lib/challenges/catalog";
+import { Btn, ConfirmButton, Field, input, Modal, textarea, useAction } from "./kit";
 import { Pill } from "./ui";
 
 const blank = {
@@ -36,7 +36,7 @@ export function ChallengesManager({ challenges, products }: { challenges: Manage
     });
     const published = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "publish";
     const data = Object.fromEntries(form);
-    void exec(() => saveChallenge({ ...data, slug: edit.slug || undefined, deliverables: lines("deliverables"), criteria, published }), published ? "Challenge is live" : "Draft saved").then((result) => {
+    void exec(() => saveChallenge({ ...data, slug: edit.slug || undefined, deliverables: lines("deliverables"), criteria, equipment: [...edit.equipment], published }), published ? "Challenge is live" : "Draft saved").then((result) => {
       if (result.ok) setEdit(null);
     });
   }
@@ -52,18 +52,20 @@ export function ChallengesManager({ challenges, products }: { challenges: Manage
           <Btn tone="primary" onClick={() => setEdit(blank)}>Create challenge</Btn>
         </div>
         <ul className="mt-4 divide-y divide-line">
-          {[...challenges, ...teamChallenges.map((item) => ({ ...item, published: true }))].map((item) => (
+          {challenges.map((item) => (
             <li key={item.slug} className="flex flex-wrap items-center justify-between gap-2 py-3">
               <div className="min-w-0 space-y-1">
                 {item.published ? <Link className="block font-bold text-brand-strong hover:underline" href={teamChallengePath(item.slug)}>{item.title}</Link> : <p className="font-bold">{item.title}</p>}
                 <Pill tone={item.published ? "delivered" : "neutral"}>{item.published ? "Published" : "Draft"}</Pill>
               </div>
               <div className="ml-auto flex flex-wrap items-center gap-2">
-                {challenges.some(({ slug }) => slug === item.slug) && <Btn size="sm" tone="soft" onClick={() => setEdit(item)}>Edit</Btn>}
+                <Btn size="sm" tone="soft" onClick={() => setEdit(item)}>Edit</Btn>
+                <ConfirmButton size="icon" label={`Delete ${item.title}`} onConfirm={() => void exec(() => deleteChallenge({ slug: item.slug }), "Challenge deleted")} />
                 {item.published && <ShareLinks title={item.title} path={teamChallengePath(item.slug)} />}
               </div>
             </li>
           ))}
+          {!challenges.length && <li className="py-3 text-sm text-ink-2">No challenges yet. Create the first one.</li>}
         </ul>
       </section>
       <section className="rounded-2xl border border-line bg-white p-4 sm:p-6">

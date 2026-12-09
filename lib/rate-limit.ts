@@ -4,12 +4,17 @@ import "server-only";
  * Client IP for rate limiting. Only headers written by the hosting edge are trusted:
  * - Vercel: `x-vercel-forwarded-for` / `x-real-ip` (the platform overwrites client values).
  * - Elsewhere: the header named in `CLIENT_IP_HEADER` (e.g. `x-real-ip` from nginx `proxy_set_header
- *   X-Real-IP $remote_addr`, or `cf-connecting-ip` behind Cloudflare), otherwise the LAST X-Forwarded-For
- *   entry — the one our own proxy appended. The first entry is whatever the client typed and is never used.
- * With no proxy in front at all, every header is client-controlled: per-IP limits can then be dodged, and the
- * site-wide caps in each action are what holds. Run behind Vercel or a proxy in production.
+ *   X-Real-IP $remote_addr`, or `cf-connecting-ip` behind Cloudflare). X-Forwarded-For is read only in
+ *   development: without a known proxy every header is client-controlled.
+ * With neither set in production every visitor shares one "local" bucket, so per-IP limits act site-wide (one bot
+ * could block sign-in for everyone). The server logs an error once when that happens — set CLIENT_IP_HEADER.
  */
+let warned = false;
 export function clientIp(h: Headers): string {
+  if (!warned && process.env.NODE_ENV === "production" && !process.env.VERCEL && !process.env.CLIENT_IP_HEADER?.trim()) {
+    warned = true;
+    console.error("[makerbangla] CLIENT_IP_HEADER is not set: rate limits treat every visitor as one client. Set it to the header your proxy writes (e.g. x-real-ip).");
+  }
   const pick = (v: string | null) => v?.split(",").map((s) => s.trim()).filter(Boolean).at(-1);
   const named = process.env.CLIENT_IP_HEADER?.trim().toLowerCase();
   const ip =

@@ -1,21 +1,31 @@
 import type { MetadataRoute } from "next";
 import { articles } from "@/lib/data/articles";
-import { categories, products } from "@/lib/data/catalog";
+import { categories, products as sampleProducts } from "@/lib/data/catalog";
 import { labGuides, recipes } from "@/lib/data/learning";
-import { competitionPath, competitions, teamChallengePath, teamChallenges } from "@/lib/challenges/catalog";
+import { competitionPath, competitions, teamChallengePath } from "@/lib/challenges/catalog";
+import { listPublishedChallenges } from "@/lib/challenges/published";
+import { listProjectCards } from "@/lib/maker-projects/data";
+import { storeProducts } from "@/lib/backend";
 import { brands } from "@/lib/catalog";
 import { site } from "@/lib/site";
 
-export default function sitemap(): MetadataRoute.Sitemap {
+/** Lists only what is live: published projects and challenges (dashboard edits included) and the live catalog. */
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const url = (path: string) => `${site.url}${path}`;
+  const [projects, teamChallenges, products] = await Promise.all([
+    listProjectCards(),
+    listPublishedChallenges(),
+    storeProducts().catch(() => sampleProducts),
+  ]);
   return [
     { url: url("/"), changeFrequency: "daily", priority: 1 },
     { url: url("/shop"), changeFrequency: "daily", priority: 0.9 },
     { url: url("/brands"), changeFrequency: "weekly", priority: 0.7 },
-    ...["/learn", "/learn/engineering-lab", "/learn/recipes", "/learn/lab-guides", "/learn/challenges", "/learn/competitions"].map((path) => ({
+    ...["/learn", "/learn/engineering-lab", "/learn/recipes", "/learn/projects", "/learn/lab-guides", "/learn/challenges", "/learn/competitions"].map((path) => ({
       url: url(path), changeFrequency: "weekly" as const, priority: 0.8,
     })),
     ...recipes.map(({ slug }) => ({ url: url(`/learn/${slug}`), changeFrequency: "monthly" as const })),
+    ...projects.map(({ slug }) => ({ url: url(`/learn/projects/${slug}`), changeFrequency: "monthly" as const })),
     ...labGuides.map(({ department }) => ({ url: url(`/learn/lab-guides/${department.toLowerCase()}`), changeFrequency: "monthly" as const })),
     ...teamChallenges.map(({ slug }) => ({ url: url(teamChallengePath(slug)), changeFrequency: "weekly" as const })),
     ...competitions.map(({ slug }) => ({ url: url(competitionPath(slug)), changeFrequency: "weekly" as const })),

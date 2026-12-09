@@ -2,18 +2,22 @@ import Image from "next/image";
 import Link from "next/link";
 import { cacheLife } from "next/cache";
 import type { ReactNode } from "react";
-import { ArrowRight, ArrowUpRight, BookOpen, CalendarDays, Clock, Cpu, GraduationCap, Mail, Package, Trophy, UsersRound } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BookOpen, CalendarDays, Clock, Cpu, GraduationCap, ListChecks, Mail, Package, Trophy, UsersRound, Wrench } from "lucide-react";
 import { ArticleCard } from "@/components/home/tech-insights";
 import { heroTones } from "@/components/home/hero-tones";
 import { OfferBadge } from "@/components/product/offer-badge";
 import { ProductCard } from "@/components/product/product-card";
 import { ProductVisual } from "@/components/product/product-visual";
 import { MagicAnchor, MagicFace, MagicLink } from "@/components/ui/magic-button";
-import { competitionPath, competitions, competitionStatus, teamChallengePath, teamChallenges, type Competition } from "@/lib/challenges/catalog";
-import { getProduct } from "@/lib/catalog";
+import { competitionPath, competitions, competitionStatus, teamChallengePath, type Competition, type TeamChallenge } from "@/lib/challenges/catalog";
+import { listPublishedChallenges } from "@/lib/challenges/published";
+import { productLookup } from "@/lib/backend";
+import type { Product } from "@/lib/data/catalog";
 import { missions } from "@/lib/circuit-forge/model";
 import { articles } from "@/lib/data/articles";
 import { labGuides, recipes, type Recipe } from "@/lib/data/learning";
+import { listProjectCards } from "@/lib/maker-projects/data";
+import { projectPath, projectsPath, type ProjectCard as ProjectCardData } from "@/lib/maker-projects/types";
 import { site } from "@/lib/site";
 import { bdt, cn } from "@/lib/utils";
 import { deptTone, levelTone, tones } from "@/lib/tones";
@@ -30,7 +34,8 @@ const fmtMonth = new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "A
 const fmtFull = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Dhaka" });
 
 /** Sum of the catalog prices of a recipe's parts (placeholder catalog prices until the backend). */
-const partsTotal = (r: Recipe) => r.parts.reduce((sum, slug) => sum + (getProduct(slug)?.price ?? 0), 0);
+type Lookup = (slug: string) => Product | undefined;
+const partsTotal = (r: Recipe, find: Lookup) => r.parts.reduce((sum, slug) => sum + (find(slug)?.price ?? 0), 0);
 
 function SectionHead({ id, title, accent, link }: { id: string; title: string; accent: string; link?: { href: string; label: string } }) {
   return (
@@ -49,10 +54,10 @@ function SectionHead({ id, title, accent, link }: { id: string; title: string; a
 
 /* ── Hero ─────────────────────────────────────────────────────────────── */
 
-function Hero({ upcoming }: { upcoming: number }) {
+function Hero({ upcoming, projects }: { upcoming: number; projects: number }) {
   const stats = [
+    { value: projects, label: "Maker projects" },
     { value: recipes.length, label: "Circuit recipes" },
-    { value: labGuides.length, label: "Department guides" },
     { value: missions.length, label: "CircuitForge missions" },
     { value: upcoming, label: "Open & upcoming events" },
   ];
@@ -74,8 +79,8 @@ function Hero({ upcoming }: { upcoming: number }) {
             <MagicLink href="/learn/engineering-lab" variant="accent" size="lg" rainbow>
               Open CircuitForge <ArrowRight className="size-4" />
             </MagicLink>
-            <MagicLink href="#top-projects" variant="light" size="lg">
-              Top projects
+            <MagicLink href="#maker-projects" variant="light" size="lg">
+              Maker projects
             </MagicLink>
           </div>
           <dl className="mt-10 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-white/12 ring-1 ring-white/12 sm:grid-cols-4">
@@ -144,7 +149,8 @@ function TileHead({ Icon, count, label, title, dark }: { Icon: typeof Cpu; count
   );
 }
 
-function Bento({ next }: { next?: Competition }) {
+function Bento({ next, projects, challenges }: { next?: Competition; projects: readonly ProjectCardData[]; challenges: readonly TeamChallenge[] }) {
+  const covers = projects.filter((p) => p.featured).slice(0, 4);
   const levels = [...new Set(missions.map((m) => m.difficulty))];
   return (
     <section data-ruler-label="Explore" aria-labelledby="hub-everything" className="mt-14 sm:mt-20">
@@ -197,8 +203,8 @@ function Bento({ next }: { next?: Competition }) {
 
         <li>
           <Tile href="/learn/challenges" className="h-full bg-tile-blue text-white">
-            <TileHead Icon={UsersRound} count={teamChallenges.length} label="team briefs" title="Team challenges" dark />
-            <p className="mt-auto max-w-[24ch] pt-5 text-[13px] leading-snug font-semibold text-white/85">{teamChallenges[0]?.title} · {teamChallenges[0]?.teamSize}</p>
+            <TileHead Icon={UsersRound} count={challenges.length} label="team briefs" title="Team challenges" dark />
+            {challenges[0] && <p className="mt-auto max-w-[24ch] pt-5 text-[13px] leading-snug font-semibold text-white/85">{challenges[0].title} · {challenges[0].teamSize}</p>}
           </Tile>
         </li>
 
@@ -213,6 +219,25 @@ function Bento({ next }: { next?: Competition }) {
             )}
           </Tile>
         </li>
+
+        {/* Maker projects: full-width tile with a strip of featured build photos */}
+        {projects.length > 0 && (
+          <li className="sm:col-span-2 lg:col-span-4">
+            <Tile href={projectsPath} className="grid min-h-0 gap-6 bg-tile-navy text-white md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.6fr)] md:items-center">
+              <div>
+                <TileHead Icon={Wrench} count={projects.length} label="complete builds with photos" title="Maker projects" dark />
+                <p className="mt-3 max-w-[40ch] text-[14px] leading-relaxed text-white/75">Robots, IoT devices, wearables, clocks and lab tools from the MakerBangla workbench — supplies, wiring, code and every step.</p>
+              </div>
+              <div aria-hidden className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                {covers.map((p, i) => (
+                  <span key={p.slug} className={cn("relative aspect-[4/3] overflow-hidden rounded-2xl ring-1 ring-white/15 transition-transform duration-500 ease-out", i % 2 ? "group-hover:translate-y-1" : "group-hover:-translate-y-1")}>
+                    <Image src={p.cover} alt="" fill sizes="(min-width:1024px) 200px, 45vw" className="object-cover" />
+                  </span>
+                ))}
+              </div>
+            </Tile>
+          </li>
+        )}
       </ul>
     </section>
   );
@@ -220,9 +245,9 @@ function Bento({ next }: { next?: Competition }) {
 
 /* ── Top projects ─────────────────────────────────────────────────────── */
 
-function ProjectCard({ r, i }: { r: Recipe; i: number }) {
+function ProjectCard({ r, i, find }: { r: Recipe; i: number; find: Lookup }) {
   const t = tones[r.tone];
-  const total = partsTotal(r);
+  const total = partsTotal(r, find);
   return (
     <article className={cn("group relative flex h-full flex-col rounded-[24px] px-5 pb-5 transition-[translate,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:shadow-[0_28px_50px_-30px_rgb(14_31_77/0.7)]", t.bg, t.text)}>
       <span aria-hidden className={cn("absolute top-4 left-5 text-[13px] font-black tabular-nums opacity-60")}>{String(i + 1).padStart(2, "0")}</span>
@@ -251,14 +276,51 @@ function ProjectCard({ r, i }: { r: Recipe; i: number }) {
   );
 }
 
-function TopProjects() {
+/* ── Maker projects ───────────────────────────────────────────────────── */
+
+function MakerProjects({ projects }: { projects: readonly ProjectCardData[] }) {
+  const featured = projects.filter((p) => p.featured);
+  const picks = (featured.length >= 4 ? featured : projects).slice(0, 8);
+  if (!picks.length) return null;
   return (
-    <section data-ruler-label="Projects" id="top-projects" aria-labelledby="top-projects-title" className="mt-14 scroll-mt-36 sm:mt-20">
-      <SectionHead id="top-projects-title" title="Top" accent="projects" link={{ href: "/learn/recipes", label: `All recipes · ${recipes.length}` }} />
-      <ul tabIndex={0} aria-label="Top projects" className="rail -mx-1 grid auto-cols-[minmax(15rem,78%)] grid-flow-col gap-4 px-1 pt-10 pb-4 sm:auto-cols-[minmax(16rem,44%)] lg:auto-cols-[calc((100%-3rem)/4)]">
+    <section data-ruler-label="Projects" id="maker-projects" aria-labelledby="maker-projects-title" className="mt-14 scroll-mt-36 sm:mt-20">
+      <SectionHead id="maker-projects-title" title="Maker" accent="projects" link={{ href: projectsPath, label: `All projects · ${projects.length}` }} />
+      <ul tabIndex={0} aria-label="Featured maker projects" className="rail -mx-1 grid auto-cols-[minmax(15rem,78%)] grid-flow-col gap-4 px-1 pb-4 sm:auto-cols-[minmax(16rem,44%)] lg:auto-cols-[calc((100%-3rem)/4)]">
+        {picks.map((p) => (
+          <li key={p.slug} className="snap-start">
+            <article className="group relative flex h-full flex-col overflow-hidden rounded-[24px] border border-line bg-white transition-[translate,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:shadow-[0_28px_50px_-30px_rgb(14_31_77/0.7)]">
+              <div className="relative aspect-[4/3] overflow-hidden bg-soft">
+                <Image src={p.cover} alt="" fill sizes="(min-width:1024px) 300px, 70vw" className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]" />
+              </div>
+              <div className="flex flex-1 flex-col p-5">
+                <p className="flex flex-wrap items-center gap-2 text-[12px] font-bold text-subtle">
+                  <span className="rounded-full bg-tile-sky/60 px-2.5 py-1 text-brand-strong">{p.category}</span>
+                  <span className="inline-flex items-center gap-1"><ListChecks aria-hidden className="size-3.5" /> {p.steps} steps</span>
+                </p>
+                <h3 className="mt-3 line-clamp-2 text-[17px] leading-snug font-black tracking-tight text-ink">
+                  <Link href={projectPath(p.slug)} className="outline-none after:absolute after:inset-0 after:rounded-[24px] focus-visible:after:ring-4 focus-visible:after:ring-brand/60">{p.title}</Link>
+                </h3>
+                <p className="mt-1.5 line-clamp-2 text-[13px] leading-relaxed text-subtle">{p.summary}</p>
+                <p className="mt-auto flex justify-end pt-5"><MagicFace variant="default" size="sm">Open project <ArrowRight className="size-4" /></MagicFace></p>
+              </div>
+            </article>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/* ── Top recipes ──────────────────────────────────────────────────────── */
+
+function TopProjects({ find }: { find: Lookup }) {
+  return (
+    <section data-ruler-label="Recipes" id="top-projects" aria-labelledby="top-projects-title" className="mt-14 scroll-mt-36 sm:mt-20">
+      <SectionHead id="top-projects-title" title="Top" accent="recipes" link={{ href: "/learn/recipes", label: `All recipes · ${recipes.length}` }} />
+      <ul tabIndex={0} aria-label="Top recipes" className="rail -mx-1 grid auto-cols-[minmax(15rem,78%)] grid-flow-col gap-4 px-1 pt-10 pb-4 sm:auto-cols-[minmax(16rem,44%)] lg:auto-cols-[calc((100%-3rem)/4)]">
         {recipes.map((r, i) => (
           <li key={r.slug} className="snap-start">
-            <ProjectCard r={r} i={i} />
+            <ProjectCard r={r} i={i} find={find} />
           </li>
         ))}
       </ul>
@@ -268,9 +330,8 @@ function TopProjects() {
 
 /* ── Promotions ───────────────────────────────────────────────────────── */
 
-function Promotions() {
-  const kit = getProduct("arduino-starter-kit");
-  const challenge = teamChallenges[0];
+function Promotions({ challenge, find }: { challenge?: TeamChallenge; find: Lookup }) {
+  const kit = find("arduino-starter-kit");
   const off = kit?.oldPrice ? Math.round((1 - kit.price / kit.oldPrice) * 100) : 0;
   return (
     <section data-ruler-label="Offers" aria-label="Learning Hub offers" className="mt-14 grid gap-4 sm:mt-20 lg:grid-cols-2">
@@ -387,8 +448,8 @@ function Insights() {
 
 /* ── Workbench + help ────────────────────────────────────────────────── */
 
-function Workbench() {
-  const picks = ["breadboard-830", "jumper-wire-set", "resistor-kit", "digital-multimeter"].map(getProduct).filter((p) => p !== undefined);
+function Workbench({ find }: { find: Lookup }) {
+  const picks = ["breadboard-830", "jumper-wire-set", "resistor-kit", "digital-multimeter"].map(find).filter((p) => p !== undefined);
   return (
     <section data-ruler-label="Workbench" aria-labelledby="workbench-picks" className="mt-14 sm:mt-20">
       <SectionHead id="workbench-picks" title="Stock your" accent="workbench" link={{ href: "/shop?category=prototyping", label: "Shop circuit parts" }} />
@@ -425,15 +486,17 @@ export async function HubOverview() {
   const upcoming = competitions
     .filter((c) => ["Entry window", "Upcoming"].includes(competitionStatus(c, now)))
     .sort((a, b) => Date.parse(a.entryClosesAt ?? a.scheduleEnd ?? "9999") - Date.parse(b.entryClosesAt ?? b.scheduleEnd ?? "9999"));
+  const [projects, challenges, find] = await Promise.all([listProjectCards(), listPublishedChallenges(), productLookup()]);
   return (
     <>
-      <Hero upcoming={upcoming.length} />
-      <Bento next={upcoming[0]} />
-      <TopProjects />
-      <Promotions />
+      <Hero upcoming={upcoming.length} projects={projects.length} />
+      <Bento next={upcoming[0]} projects={projects} challenges={challenges} />
+      <MakerProjects projects={projects} />
+      <TopProjects find={find} />
+      <Promotions challenge={challenges[0]} find={find} />
       <Upcoming list={upcoming.slice(0, 4)} now={now} />
       <Insights />
-      <Workbench />
+      <Workbench find={find} />
       <Help />
     </>
   );

@@ -12,6 +12,11 @@ import { ownerSeat } from "@/lib/admin/super-admin";
 export type Result<T = null> = { ok: true; data: T } | { ok: false; error: string };
 
 export async function teamRequest<T>(path: string, options: { body?: unknown; method?: string } = {}) {
+  // Ids from the browser are put into these paths; a "." or ".." segment would let one walk to another route.
+  const segments = path.split("?")[0].split("/").map((part) => { try { return decodeURIComponent(part); } catch { return ".."; } });
+  if (segments.some((part) => part === "." || part === ".." || part.includes("/") || part.includes("\\"))) {
+    return { ok: false, error: "Something went wrong. Please try again.", status: 400 } as const;
+  }
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return { ok: false, error: "Sign in to continue.", status: 401 } as const;
   return backendRequest<T>(`/admin${path}`, { ...options, token });

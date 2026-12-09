@@ -9,7 +9,8 @@ import { requireLearningMember } from "@/lib/account/service";
 import { AddAllToCart } from "@/components/product/product-actions";
 import { Price } from "@/components/product/product-card";
 import { ProductVisual } from "@/components/product/product-visual";
-import { getProduct, toRef } from "@/lib/catalog";
+import { toRef } from "@/lib/catalog";
+import { productLookup } from "@/lib/backend";
 import { getRecipe, recipes } from "@/lib/data/learning";
 import { recipeTopic } from "@/lib/learning-hub/content";
 import { categoryTone, levelTone, tones } from "@/lib/tones";
@@ -36,6 +37,7 @@ async function Recipe({ params, searchParams }: PageProps<"/learn/[slug]">) {
   const buildPath = learningFeaturePath(`/learn/${r.slug}`, "build");
   const building = (await searchParams).feature === "build";
   if (building) await requireLearningMember(buildPath);
+  const getProduct = await productLookup();
   const parts = r.parts.map(getProduct).filter((p) => p !== undefined);
   const cost = parts.reduce((n, p) => n + p.price, 0);
   const next = recipes[(recipes.indexOf(r) + 1) % recipes.length];

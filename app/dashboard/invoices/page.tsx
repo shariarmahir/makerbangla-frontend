@@ -1,3 +1,4 @@
+import { getDeliveryOptions } from "@/lib/delivery";
 import { InvoicesManager } from "@/components/dashboard/invoices-manager";
 import { Kpi, PageHeader } from "@/components/dashboard/ui";
 import { canAccess, requireUser } from "@/lib/admin/auth";
@@ -26,6 +27,7 @@ export default async function InvoicesPage() {
         <Kpi icon="circle-check" label="Paid in full" value={String(issued.filter((o) => o.status !== "cancelled" && paidOf(o) >= o.total).length)} tone="navy" foot="all time" />
       </div>
       <InvoicesManager
+        deliveryOptions={await getDeliveryOptions()}
         orders={issued}
         canEmail={hasBackend() && canAccess(user, "documents")}
         products={db.products}

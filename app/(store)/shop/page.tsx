@@ -54,6 +54,7 @@ async function Results({ searchParams }: Pick<PageProps<"/shop">, "searchParams"
     <Form action="/shop" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
       {f.category && <input type="hidden" name="category" value={f.category} />}
       {f.q && <input type="hidden" name="q" value={f.q} />}
+      {f.collection && <input type="hidden" name="collection" value={f.collection} />}
       {filterFields.map((field) => (
         <label key={field.name} className="block">
           <span className={label}>{field.label}</span>

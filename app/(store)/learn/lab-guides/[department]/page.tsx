@@ -7,7 +7,8 @@ import { LearningBreadcrumb, LearningNav } from "@/components/learn/navigation";
 import { AddAllToCart } from "@/components/product/product-actions";
 import { ProductVisual } from "@/components/product/product-visual";
 import { MagicLink } from "@/components/ui/magic-button";
-import { getProduct, toRef } from "@/lib/catalog";
+import { toRef } from "@/lib/catalog";
+import { productLookup } from "@/lib/backend";
 import { labGuides } from "@/lib/data/learning";
 import { departmentVisuals, getDepartmentGuide, labGuidePath } from "@/lib/learning-hub/content";
 import { tones } from "@/lib/tones";
@@ -38,6 +39,7 @@ function courseAnchor(course: string) {
 
 async function GuideDetails({ params }: Props) {
   const { department, title, labs } = await resolveGuide(params);
+  const getProduct = await productLookup();
   const { product, tone, focus } = departmentVisuals[department];
   return (
     <>

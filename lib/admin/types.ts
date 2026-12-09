@@ -1,6 +1,7 @@
 import type { Order } from "@/lib/order";
 import type { ToneName } from "@/lib/tones";
 import type { ManagedChallenge } from "@/lib/challenges/catalog";
+import type { MakerProject } from "@/lib/maker-projects/types";
 
 /** Employee permissions. Personal tasks, calendar and leave are available to every signed-in employee. */
 export const sections = {
@@ -201,6 +202,8 @@ export type Db = {
   profile: Profile;
   /** The shop owner's super admin profile (OWNER_EMAIL account); `profile` belongs to the ADMIN_EMAIL account. */
   ownerProfile?: Profile;
+  /** Delivery fees set in Settings (built-in store only; the backend keeps its own). Missing = the defaults in lib/site.ts. */
+  deliveryFees?: Partial<Record<"inside-dhaka" | "outside-dhaka" | "pickup", number>>;
   employees: Employee[];
   orders: DashOrder[];
   quotes: Quote[];
@@ -212,6 +215,12 @@ export type Db = {
   messages: Message[];
   promos: Promo[];
   challenges: ManagedChallenge[];
+  /** Built-in team challenges the owner deleted (edited ones are stored in `challenges` under the same slug). */
+  removedChallenges: string[];
+  /** Maker projects created or edited in the dashboard; an entry overrides the imported project with the same slug. */
+  projects: MakerProject[];
+  /** Imported maker projects the owner deleted. */
+  removedProjects: string[];
   products: CatalogItem[];
   visits: Record<string, DayVisits>;
   sampleVisits: Record<string, DayVisits>;

@@ -31,6 +31,7 @@
 - [Competition Directory](https://makerbangla.com/learn/competitions): Bangladesh and international opportunities for school and university makers.
 - [Lab Guides](https://makerbangla.com/learn/lab-guides): equipment needed for each university sessional lab, by department.
 - [Circuit Recipes](https://makerbangla.com/learn/recipes): browse practical builds by difficulty and interest.
+- [Maker Projects](https://makerbangla.com/learn/projects): 80 complete electronics builds by MakerBangla (robots, IoT, wearables, clocks, lab tools) with supplies, photos and step-by-step instructions
 - Recipe pages, e.g. [CNC Pen Plotter](https://makerbangla.com/learn/cnc-plotter): parts list with prices, numbered steps, safety notes
 - [Tech Insights](https://makerbangla.com/blog): explainers on edge AI, RISC-V, datasheets, oscilloscope measurements, IoT research and GaN/SiC power electronics
 
@@ -40,4 +41,4 @@
 - Address: Adabor 10, Mohammadpur, Dhaka, Bangladesh
 - Email: info.makerbangla@gmail.com
 - [Policies: privacy, terms, delivery, returns, warranty, payment, safety, licensing, support](https://makerbangla.com/policies)
-- [Our projects on Instructables](https://www.instructables.com/member/taifur/instructables) · [Facebook](https://www.facebook.com/makerbangla/)
+- [Facebook](https://www.facebook.com/makerbangla/)

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Icon } from "./icon";
 import { createOrder } from "@/lib/admin/actions/orders";
 import type { DashOrder } from "@/lib/admin/types";
-import { deliveryOptions } from "@/lib/site";
+import type { DeliveryOption } from "@/lib/site";
 import { bdt, cn } from "@/lib/utils";
 import { Btn, Field, input, textarea, useAction } from "./kit";
 import { LinesEditor, type Line, type PickProduct } from "./lines-editor";
@@ -17,7 +17,7 @@ const methods = ["Cash", "bKash", "Nagad", "Rocket", "Bank transfer", "Card"];
  * One form for "New order" (to deliver later) and "Create invoice" (counter sale or billed order): customer with
  * autofill from past orders, items, delivery, discount, payment taken now and hand-over. Invoices download as PDF on save.
  */
-export function OrderForm({ mode, products, customers, onDone }: { mode: "order" | "invoice"; products: PickProduct[]; customers: KnownCustomer[]; onDone: () => void }) {
+export function OrderForm({ mode, products, customers, deliveryOptions, onDone }: { mode: "order" | "invoice"; products: PickProduct[]; customers: KnownCustomer[]; deliveryOptions: DeliveryOption[]; onDone: () => void }) {
   const { pending, exec } = useAction();
   const invoice = mode === "invoice";
   const [lines, setLines] = useState<Line[]>([]);

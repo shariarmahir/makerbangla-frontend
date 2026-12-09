@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ClipboardList, CreditCard, FileText, Mail, MapPin, Phone, ShoppingCart, Truck } from "lucide-react";
 import { MagicAnchor, MagicLink } from "@/components/ui/magic-button";
-import { deliveryOptions, site, whatsappLink } from "@/lib/site";
+import { getDeliveryOptions } from "@/lib/delivery";
+import { site, whatsappLink } from "@/lib/site";
 import { bdt } from "@/lib/utils";
 
 export const metadata: Metadata = {
@@ -29,7 +30,8 @@ const jump = [
 const card = "rounded-[22px] bg-white p-6 ring-1 ring-line sm:p-8";
 const h2 = "text-[20px] font-black tracking-tight text-tile-navy";
 
-export default function InfoPage() {
+export default async function InfoPage() {
+  const deliveryOptions = await getDeliveryOptions();
   return (
     <div className="container-x py-8 sm:py-10">
       <nav aria-label="Breadcrumb" className="mb-5 text-[11.5px] text-subtle">

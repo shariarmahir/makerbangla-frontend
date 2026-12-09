@@ -5,7 +5,7 @@ import { Icon } from "./icon";
 import { deleteLeads, saveLead, updateLead } from "@/lib/admin/actions/people";
 import { mailto } from "@/lib/admin/pdf";
 import { leadSources, leadStatuses, type Lead } from "@/lib/admin/types";
-import { bdt, cn } from "@/lib/utils";
+import { bdt, cn, dhakaDate } from "@/lib/utils";
 import { Bars, Donut, Legend, LineChart } from "./charts";
 import { palette, seriesColors } from "./palette";
 import { Btn, ConfirmButton, download, Field, input, Modal, textarea, toCsv, useAction } from "./kit";
@@ -73,7 +73,7 @@ export function LeadsManager({ leads }: { leads: Lead[] }) {
       title="Leads"
       action={
         <span className="flex gap-1.5">
-          <Btn size="sm" onClick={() => download("leads.csv", toCsv([["Name", "Email", "Phone", "Organisation", "Source", "Country", "Status", "Approved", "Value", "Note", "Created"], ...shown.map((l) => [l.name, l.email, l.phone, l.org, l.source, l.country, l.status, l.approved ? "yes" : "no", l.value, l.note, l.createdAt.slice(0, 10)])]))}><Icon name="download" className="size-3.5 text-brand" /> CSV</Btn>
+          <Btn size="sm" onClick={() => download("leads.csv", toCsv([["Name", "Email", "Phone", "Organisation", "Source", "Country", "Status", "Approved", "Value", "Note", "Created"], ...shown.map((l) => [l.name, l.email, l.phone, l.org, l.source, l.country, l.status, l.approved ? "yes" : "no", l.value, l.note, dhakaDate(l.createdAt)])]))}><Icon name="download" className="size-3.5 text-brand" /> CSV</Btn>
           <Btn size="sm" tone="primary" onClick={() => setEdit({ source: "facebook", status: "new", country: "Bangladesh" })}><Icon name="plus" className="size-3.5" /> Add lead</Btn>
         </span>
       }

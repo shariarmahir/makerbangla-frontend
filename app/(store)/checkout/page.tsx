@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { getMember } from "@/lib/account/service";
 import { hasBackend, storeProducts } from "@/lib/backend";
+import { getDeliveryOptions } from "@/lib/delivery";
 import { CheckoutForm } from "./checkout-form";
 
 export const metadata: Metadata = {
@@ -12,9 +13,9 @@ export const metadata: Metadata = {
 };
 
 async function CheckoutWithContact() {
-  const [member, catalogue] = await Promise.all([getMember(), hasBackend() ? storeProducts() : undefined]);
+  const [member, catalogue, deliveryOptions] = await Promise.all([getMember(), hasBackend() ? storeProducts() : undefined, getDeliveryOptions()]);
   const prices = catalogue && Object.fromEntries(catalogue.map(({ slug, price }) => [slug, price]));
-  return <CheckoutForm prices={prices} contact={member ? { name: member.name, email: member.email } : undefined} />;
+  return <CheckoutForm prices={prices} deliveryOptions={deliveryOptions} contact={member ? { name: member.name, email: member.email } : undefined} />;
 }
 
 export default function CheckoutPage() {

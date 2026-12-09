@@ -6,7 +6,8 @@ import { ArrowRight, ChevronDown, Headphones, LayoutGrid, Search, UserRound } fr
 import { categories, type Product } from "@/lib/data/catalog";
 import { brands, collections, deals } from "@/lib/catalog";
 import { storeProducts } from "@/lib/backend";
-import { deliveryOptions, mainNav, site } from "@/lib/site";
+import { mainNav, site, type DeliveryOption } from "@/lib/site";
+import { getDeliveryOptions } from "@/lib/delivery";
 import { bdt, cn, discount } from "@/lib/utils";
 import { TopTicker, type TickerItem } from "./top-ticker";
 import { CartButton, MobileMenu, WishlistLink } from "./header-actions";
@@ -48,14 +49,15 @@ async function MemberEntry({ compact = false }: { compact?: boolean }) {
 }
 
 /** Announcement bar messages, built from live catalog data (no invented sales or shipment figures). */
-function tickerItems(products: Product[]): TickerItem[] {
+function tickerItems(products: Product[], deliveryOptions: DeliveryOption[]): TickerItem[] {
   const items: TickerItem[] = [];
   const featured = products.find((product) => product.slug === "raspberry-pi-4");
   if (featured) items.push({ icon: "featured", lead: "Featured", text: `${featured.name} — ${bdt(featured.price)}`, href: `/products/${featured.slug}` });
   const best = deals(products).sort((a, b) => discount(b.price, b.oldPrice) - discount(a.price, a.oldPrice))[0];
   if (best) items.push({ icon: "offer", lead: `${discount(best.price, best.oldPrice)}% off`, text: `${best.name}, now ${bdt(best.price)}`, href: `/products/${best.slug}` });
-  const [inside, outside] = deliveryOptions;
-  items.push({ icon: "delivery", lead: "Delivery", text: `${inside.label} ${bdt(inside.fee)} · ${outside.label} ${bdt(outside.fee)} · Cash on delivery`, href: "/info#delivery" });
+  const inside = deliveryOptions.find((option) => option.id === "inside-dhaka");
+  const outside = deliveryOptions.find((option) => option.id === "outside-dhaka");
+  if (inside && outside) items.push({ icon: "delivery", lead: "Delivery", text: `${inside.label} ${bdt(inside.fee)} · ${outside.label} ${bdt(outside.fee)} · Cash on delivery`, href: "/info#delivery" });
   const fresh = products.filter((p) => p.isNew);
   if (fresh.length) items.push({ icon: "new", lead: "Just landed", text: `${fresh.length} new arrivals — ${fresh.slice(0, 2).map((p) => p.name.split(" (")[0].split(",")[0]).join(", ")} and more`, href: "/shop?collection=new" });
   items.push({ icon: "deadline", lead: "Deals", text: "Monthly deals end in", href: "/shop?collection=deals" });
@@ -64,8 +66,16 @@ function tickerItems(products: Product[]): TickerItem[] {
   return items;
 }
 
+/** Runs on every storefront page (and the 404 page): a catalog outage must only empty the ticker, never break the page. */
 async function CatalogTicker() {
-  return <TopTicker items={tickerItems(await storeProducts())} fallback={`Welcome to ${site.name} — parts, kits and lab gear for every engineering student.`} />;
+  let items: TickerItem[] = [];
+  try {
+    const [products, delivery] = await Promise.all([storeProducts(), getDeliveryOptions()]);
+    items = tickerItems(products, delivery);
+  } catch (error) {
+    console.error("[makerbangla] ticker: catalog unavailable", error);
+  }
+  return <TopTicker items={items} fallback={`Welcome to ${site.name} — parts, kits and lab gear for every engineering student.`} />;
 }
 
 /** Hover / focus dropdown — no client JS. */
@@ -213,7 +223,7 @@ export function SiteHeader() {
           <nav aria-label="Utility" className="hidden shrink-0 items-center gap-5 md:flex">
             <Link href="/shop" className="underline-offset-4 hover:underline">Catalogue</Link>
             <Link href="/learn/lab-guides" className="underline-offset-4 hover:underline">Lab Guides</Link>
-            <a href={site.projects} target="_blank" rel="noopener noreferrer" className="underline-offset-4 hover:underline">Our Projects</a>
+            <Link href={site.projects} className="underline-offset-4 hover:underline">Our Projects</Link>
             <a href={site.social.facebook} target="_blank" rel="noopener noreferrer" className="underline-offset-4 hover:underline">Facebook</a>
             <Link href="/info" className="underline-offset-4 hover:underline">Info</Link>
             <Link href="/contact" className="underline-offset-4 hover:underline">Contact Us</Link>
@@ -298,7 +308,7 @@ export function SiteHeader() {
               <Dropdown className="hidden h-full xl:block" panel="w-80" label="Recently Viewed">
                 <RecentlyViewed />
               </Dropdown>
-              <a href={site.projects} target="_blank" rel="noopener noreferrer" className={navLink}>Projects</a>
+              <Link href={site.projects} className={navLink}>Projects</Link>
               <Link href="/info" className={navLink}>Info</Link>
               <Link href="/contact" className={navLink}>Contact</Link>
             </nav>

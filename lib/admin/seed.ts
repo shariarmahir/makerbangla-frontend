@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { productVisual } from "@/lib/catalog";
 import { products } from "@/lib/data/catalog";
-import { deliveryOptions } from "@/lib/site";
+import { defaultDeliveryOptions } from "@/lib/site";
 import { couriers, type CatalogItem, type Contact, type Review, type DashOrder, type Db, type DayVisits, type Expense, type Lead, type Promo } from "./types";
 
 /**
@@ -104,7 +104,7 @@ export function seed(): Db {
       const p = pick(products);
       return { slug: p.slug, name: p.name, sku: p.sku, qty: 1 + Math.floor(r() * 3), price: p.price };
     }).filter((l, idx, all) => all.findIndex((x) => x.slug === l.slug) === idx);
-    const delivery = pick(deliveryOptions);
+    const delivery = pick(defaultDeliveryOptions);
     const subtotal = lines.reduce((n, l) => n + l.price * l.qty, 0);
     const total = subtotal + delivery.fee;
     let status: DashOrder["status"] =
@@ -214,6 +214,9 @@ export function seed(): Db {
     messages: [],
     promos,
     challenges: [],
+    removedChallenges: [],
+    projects: [],
+    removedProjects: [],
     products: catalog,
     visits: {},
     sampleVisits,

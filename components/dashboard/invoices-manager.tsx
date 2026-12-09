@@ -5,7 +5,8 @@ import { useSearchParams } from "next/navigation";
 import { Icon } from "./icon";
 import { addPayment } from "@/lib/admin/actions/orders";
 import type { DashOrder } from "@/lib/admin/types";
-import { bdt, cn } from "@/lib/utils";
+import { bdt, cn, dhakaDate } from "@/lib/utils";
+import type { DeliveryOption } from "@/lib/site";
 import { Btn, download, input, Modal, toCsv, useAction } from "./kit";
 import type { PickProduct } from "./lines-editor";
 import { addressOf, challanNo, dueOf, emailDocument, invoiceNo, paidOf, payState, receiptNo, OrderDocumentPreview, type DocumentRequest, type PayState } from "./order-docs";
@@ -40,7 +41,7 @@ function SearchBox({ value, set, placeholder }: { value: string; set: (s: string
 const match = (o: DashOrder, q: string) => !q || `${o.id} ${invoiceNo(o)} ${o.customer.name} ${o.customer.phone}`.toLowerCase().includes(q.trim().toLowerCase());
 
 /** Invoices, payment receipts and delivery challans in one place, plus "Create invoice" for counter or billed sales. */
-export function InvoicesManager({ orders, products, customers, canEmail }: { orders: DashOrder[]; products: PickProduct[]; customers: KnownCustomer[]; canEmail: boolean }) {
+export function InvoicesManager({ orders, products, customers, deliveryOptions, canEmail }: { orders: DashOrder[]; products: PickProduct[]; customers: KnownCustomer[]; deliveryOptions: DeliveryOption[]; canEmail: boolean }) {
   const params = useSearchParams();
   const [tab, setTab] = useState<"invoices" | "receipts" | "challans">("invoices");
   const [creating, setCreating] = useState(params.get("new") === "1");
@@ -69,7 +70,7 @@ export function InvoicesManager({ orders, products, customers, canEmail }: { ord
       {tab === "challans" && <Challans orders={orders} onPreview={setPreview} />}
 
       <Modal open={creating} onOpenChange={setCreating} title="Create invoice" wide>
-        <OrderForm mode="invoice" products={products} customers={customers} onDone={() => setCreating(false)} />
+        <OrderForm mode="invoice" products={products} customers={customers} deliveryOptions={deliveryOptions} onDone={() => setCreating(false)} />
       </Modal>
       <Modal open={!!collect} onOpenChange={(o) => !o && setCollect(null)} title={collect ? `Collect payment · ${invoiceNo(collect)}` : ""}>
         {collect && (
@@ -125,7 +126,7 @@ function Invoices({ orders, onCollect, onPreview, canEmail }: { orders: DashOrde
             {s === "all" ? "All" : stateLabel[s]} <span className="tabular-nums opacity-70">{counts[s] ?? 0}</span>
           </button>
         ))}
-        <Btn size="sm" onClick={() => download("invoices.csv", toCsv([["Invoice", "Order", "Date", "Customer", "Phone", "Total", "Discount", "Paid", "Due", "Status"], ...shown.map((o) => [invoiceNo(o), o.id, o.createdAt.slice(0, 10), o.customer.name, o.customer.phone, o.total, o.discount ?? 0, paidOf(o), dueOf(o), stateLabel[payState(o)]])]))}>
+        <Btn size="sm" onClick={() => download("invoices.csv", toCsv([["Invoice", "Order", "Date", "Customer", "Phone", "Total", "Discount", "Paid", "Due", "Status"], ...shown.map((o) => [invoiceNo(o), o.id, dhakaDate(o.createdAt), o.customer.name, o.customer.phone, o.total, o.discount ?? 0, paidOf(o), dueOf(o), stateLabel[payState(o)]])]))}>
           <Icon name="download" className="size-3.5 text-brand" /> CSV
         </Btn>
         <SearchBox value={q} set={(v) => (setQ(v), setPage(0))} placeholder="Invoice, order, name or phone" />

@@ -2,18 +2,20 @@ import { NextResponse, type NextRequest } from "next/server";
 import { learningDestination, memberAccessPath } from "@/lib/account/profile";
 import { MEMBER_COOKIE_NAME, readMemberSession } from "@/lib/account/service";
 import { SESSION_COOKIE, verifySession } from "@/lib/admin/session";
-import { readDb } from "@/lib/admin/db";
 import { backendRequest, hasBackend } from "@/lib/backend";
 import { articles } from "@/lib/data/articles";
 import { products } from "@/lib/data/catalog";
 import { labGuides, recipes } from "@/lib/data/learning";
-import { competitions, teamChallenges } from "@/lib/challenges/catalog";
+import { competitions } from "@/lib/challenges/catalog";
+import { isBuiltInChallenge } from "@/lib/challenges/published";
+import { learningIndex } from "@/lib/learning-store";
 import { missions } from "@/lib/circuit-forge/model";
+import projectSlugs from "@/lib/data/maker-project-slugs.json";
 
 const recipeSlugs = new Set(recipes.map((recipe) => recipe.slug));
 const known: Record<string, Set<string>> = {
   products: new Set(products.map((p) => p.slug)),
-  learn: new Set([...recipeSlugs, "engineering-lab", "recipes", "lab-guides", "challenges", "competitions"]),
+  learn: new Set([...recipeSlugs, "engineering-lab", "recipes", "projects", "lab-guides", "challenges", "competitions"]),
   blog: new Set(articles.map((a) => a.slug)),
 };
 
@@ -29,7 +31,6 @@ const memberTools = new Set([
 const learningDetails = new Set([
   ...memberTools,
   ...labGuides.map(({ department }) => `lab-guides/${department.toLowerCase()}`),
-  ...teamChallenges.map(({ slug }) => `challenges/${slug}`),
   ...competitions.flatMap(({ slug }) => [`competitions/${slug}`, `challenges/competitions/${slug}`]),
 ]);
 
@@ -57,9 +58,14 @@ export async function proxy(request: NextRequest) {
   if (section === "learn") {
     const detail = [slug, ...rest].join("/");
     let knownPage = !slug || (!rest.length && known.learn.has(slug)) || learningDetails.has(detail);
-    if (!knownPage && slug === "challenges" && rest.length === 1 && /^[a-z0-9-]{1,90}$/.test(rest[0])) {
-      const { challenges } = await readDb();
-      knownPage = challenges.some((item) => item.published && item.slug === rest[0]);
+    // Team challenges and maker projects: shipped ones (unless deleted or hidden) and ones published from the dashboard.
+    // If the store can't be reached the page is let through; it shows its own error or 404.
+    if (!knownPage && (slug === "challenges" || slug === "projects") && rest.length === 1 && /^[a-z0-9-]{1,90}$/.test(rest[0])) {
+      const index = await learningIndex().catch(() => null);
+      if (!index) return;
+      knownPage = slug === "challenges"
+        ? index.challenges.includes(rest[0]) || (isBuiltInChallenge(rest[0]) && !index.removedChallenges.includes(rest[0]))
+        : index.projects.includes(rest[0]) || (projectSlugs.includes(rest[0]) && !index.removedProjects.includes(rest[0]));
     }
     if (!knownPage) return NextResponse.rewrite(new URL("/_not-found", request.url), { status: 404 });
 

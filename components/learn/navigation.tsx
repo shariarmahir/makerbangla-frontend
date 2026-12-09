@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BookOpen, ChevronDown, Cpu, GraduationCap, LayoutGrid, Trophy, UsersRound } from "lucide-react";
+import { BookOpen, ChevronDown, Cpu, GraduationCap, LayoutGrid, Trophy, UsersRound, Wrench } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /** Learning Hub topics. Brand palette only: alternating sky / butter tints in menus, navy + yellow for the current page. */
@@ -7,9 +7,10 @@ const topics = [
   { key: "overview", title: "Overview", subtitle: "Explore every learning path", href: "/learn", Icon: LayoutGrid, fill: "bg-tile-sky/55" },
   { key: "circuit-forge", title: "CircuitForge", subtitle: "Build and test virtual circuits", href: "/learn/engineering-lab", Icon: Cpu, fill: "bg-tile-butter/70" },
   { key: "recipes", title: "Circuit recipes", subtitle: "Follow a hands-on project", href: "/learn/recipes", Icon: BookOpen, fill: "bg-tile-sky/55" },
-  { key: "guides", title: "Lab guides", subtitle: "Find equipment by department", href: "/learn/lab-guides", Icon: GraduationCap, fill: "bg-tile-butter/70" },
-  { key: "challenges", title: "Team challenges", subtitle: "Join a MakerBangla build", href: "/learn/challenges", Icon: UsersRound, fill: "bg-tile-sky/55" },
-  { key: "competitions", title: "Competitions", subtitle: "Find engineering events", href: "/learn/competitions", Icon: Trophy, fill: "bg-tile-butter/70" },
+  { key: "projects", title: "Maker projects", subtitle: "Complete builds, step by step", href: "/learn/projects", Icon: Wrench, fill: "bg-tile-butter/70" },
+  { key: "guides", title: "Lab guides", subtitle: "Find equipment by department", href: "/learn/lab-guides", Icon: GraduationCap, fill: "bg-tile-sky/55" },
+  { key: "challenges", title: "Team challenges", subtitle: "Join a MakerBangla build", href: "/learn/challenges", Icon: UsersRound, fill: "bg-tile-butter/70" },
+  { key: "competitions", title: "Competitions", subtitle: "Find engineering events", href: "/learn/competitions", Icon: Trophy, fill: "bg-tile-sky/55" },
 ] as const;
 
 type Topic = (typeof topics)[number]["key"];
@@ -54,7 +55,7 @@ export function LearningNav({ active }: { active: Topic }) {
           <TopicLinks active={active} />
         </ul>
       </details>
-      <ul className="hidden gap-1 rounded-[20px] bg-white/85 p-1.5 shadow-[0_18px_40px_-30px_rgb(14_31_77/0.6)] ring-1 ring-line backdrop-blur sm:grid sm:grid-cols-3 lg:grid-cols-6">
+      <ul className="hidden gap-1 rounded-[20px] bg-white/85 p-1.5 shadow-[0_18px_40px_-30px_rgb(14_31_77/0.6)] ring-1 ring-line backdrop-blur sm:grid sm:grid-cols-4 lg:grid-cols-7">
         <TopicLinks active={active} />
       </ul>
     </nav>

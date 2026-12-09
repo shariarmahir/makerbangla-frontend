@@ -3,10 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Icon } from "./icon";
-import { changePassword, clearChat, clearSampleData, exportBackup, signOutEverywhere, updateProfile } from "@/lib/admin/actions/settings";
+import { changePassword, clearChat, clearSampleData, exportBackup, saveDeliveryFees, signOutEverywhere, updateProfile } from "@/lib/admin/actions/settings";
+import { maxDeliveryFee, type DeliveryOption } from "@/lib/site";
 import { ImagePicker } from "./image-picker";
 import { Btn, ConfirmButton, download, Field, input, useAction } from "./kit";
 import { Card } from "./ui";
+import { dhakaDate } from "@/lib/utils";
 
 export function ProfileForm({ name, title, photo, isAdmin }: { name: string; title: string; photo?: string; isAdmin: boolean }) {
   const [img, setImg] = useState(photo ?? "");
@@ -55,6 +57,30 @@ export function PasswordForm() {
   );
 }
 
+/** Owner only. Checkout, manual orders, /info and the top ticker all read these; placed orders keep their fee. */
+export function DeliveryFeesForm({ options }: { options: DeliveryOption[] }) {
+  const { pending, exec } = useAction();
+  return (
+    <Card title="Delivery fees">
+      <form
+        className="grid gap-3 sm:grid-cols-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          exec(() => saveDeliveryFees(Object.fromEntries(new FormData(e.currentTarget))), "Delivery fees saved");
+        }}
+      >
+        {options.map((option) => (
+          <Field key={option.id} label={`${option.label} (BDT)`} hint={option.note}>
+            <input name={option.id} type="number" inputMode="numeric" required min={0} max={maxDeliveryFee} step={1} defaultValue={option.fee} className={input} />
+          </Field>
+        ))}
+        <p className="text-[12px] text-subtle sm:col-span-2">Charged on new orders straight away. Orders already placed keep the fee they were placed with. Use 0 for free.</p>
+        <div className="flex justify-end"><Btn type="submit" tone="primary" disabled={pending}><Icon name="truck" className="size-4" /> Save fees</Btn></div>
+      </form>
+    </Card>
+  );
+}
+
 export function DataTools() {
   const { pending, exec } = useAction();
   return (
@@ -68,7 +94,7 @@ export function DataTools() {
         <li className="flex flex-wrap items-center gap-3 py-3.5">
           <Icon name="hard-drive-download" className="size-5 text-brand" />
           <span className="min-w-0 flex-1"><b className="block text-[13px] text-ink">Download backup</b><span className="text-[12px] text-subtle">Everything as one JSON file (passwords are never included).</span></span>
-          <Btn disabled={pending} onClick={() => exec(() => exportBackup()).then((r) => r.ok && download(`makerbangla-backup-${new Date().toISOString().slice(0, 10)}.json`, r.data, "application/json"))}>Download</Btn>
+          <Btn disabled={pending} onClick={() => exec(() => exportBackup()).then((r) => r.ok && download(`makerbangla-backup-${dhakaDate()}.json`, r.data, "application/json"))}>Download</Btn>
         </li>
         <li className="flex flex-wrap items-center gap-3 py-3.5">
           <Icon name="message-square-x" className="size-5 text-brand" />

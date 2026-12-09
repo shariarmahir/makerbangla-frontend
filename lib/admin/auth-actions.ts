@@ -14,17 +14,18 @@ import { demoEmployee } from "./demo";
 /** `id` is echoed back so the form keeps what was typed (React resets forms after an action). */
 export type SignInState = { error?: string; id?: string } | null;
 
-// Brakes on password guessing (per server instance): 8 tries / 10 min per IP, and 10 / 15 min per account —
-// the account limit still holds when an attacker rotates IPs.
+// Brakes on password guessing (per server instance), counting failures only: 8 / 10 min per IP; 10 / 15 min per
+// account from one IP (a stranger can't lock the owner out from elsewhere); 100 / hour per account from all IPs.
 const byIp = limiter("signin-ip", 8, 10 * 60_000);
-const byId = limiter("signin-id", 10, 15 * 60_000);
+const byIpId = limiter("signin-ip-id", 10, 15 * 60_000);
+const byId = limiter("signin-id", 100, 60 * 60_000);
 const DUMMY = "scrypt:00000000000000000000000000000000:0000000000000000000000000000000000000000000000000000000000000000";
 
 export async function signIn(_: SignInState, form: FormData): Promise<SignInState> {
   const ip = clientIp(await headers());
   const now = Date.now();
   const id = String(form.get("id") ?? "").trim().toLowerCase().slice(0, 254);
-  if (byIp.blocked(ip, now) || byId.blocked(id, now)) return { id, error: "Too many attempts. Please wait a few minutes and try again." };
+  if (byIp.blocked(ip, now) || byIpId.blocked(`${ip}|${id}`, now) || byId.blocked(id, now)) return { id, error: "Too many attempts. Please wait a few minutes and try again." };
 
   const password = String(form.get("password") ?? "").slice(0, 200);
   if (!id || !password) return { id, error: "Enter your email or username and password." };
@@ -67,11 +68,12 @@ export async function signIn(_: SignInState, form: FormData): Promise<SignInStat
 
   if (!ok) {
     byIp.take(ip, now);
+    byIpId.take(`${ip}|${id}`, now);
     byId.take(id, now);
     return { id, error: "That email/username and password don't match." };
   }
   byIp.reset(ip);
-  byId.reset(id);
+  byIpId.reset(`${ip}|${id}`);
   redirect("/dashboard");
 }
 

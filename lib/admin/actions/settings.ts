@@ -8,6 +8,9 @@ import { updateTag } from "next/cache";
 import { editableProfile, storedHash } from "../super-admin";
 import { log, mutate, readDb } from "../db";
 import { hashPassword, verifyPassword } from "../session";
+import { deliveryTag } from "@/lib/delivery";
+import { deliveryIds, maxDeliveryFee, type DeliveryFees } from "@/lib/site";
+import { bdt } from "@/lib/utils";
 
 export async function updateProfile(input: unknown) {
   if (hasBackend()) return teamMutation<null>("/settings/profile", input, "PATCH");
@@ -134,4 +137,29 @@ export async function clearChat() {
       return null;
     }),
   );
+}
+
+const fee = z.coerce.number().int("Use whole taka.").min(0, "A fee can't be negative.").max(maxDeliveryFee, `Keep each fee at or under ${maxDeliveryFee}.`);
+const deliveryFeesSchema = z.object({ "inside-dhaka": fee, "outside-dhaka": fee, pickup: fee }).strict() satisfies z.ZodType<DeliveryFees, unknown>;
+
+/**
+ * Owner only: the delivery fees charged at checkout and on manual orders, shown on /info and in the top ticker.
+ * Orders already placed keep the fee they were placed with.
+ */
+export async function saveDeliveryFees(input: unknown) {
+  if (hasBackend()) {
+    const fees = deliveryFeesSchema.safeParse(input);
+    if (!fees.success) return { ok: false as const, error: fees.error.issues[0]?.message ?? "Check the fees." };
+    const result = await teamMutation<unknown>("/settings/delivery", { fees: fees.data }, "PUT");
+    if (result.ok) updateTag(deliveryTag);
+    return result.ok ? { ok: true as const, data: null } : result;
+  }
+  return run("admin", deliveryFeesSchema, input, async (fees, user) => {
+    await mutate((db) => {
+      db.deliveryFees = fees;
+      log(db, user.name, `set delivery fees: ${deliveryIds.map((id) => `${id} ${bdt(fees[id])}`).join(", ")}`);
+    });
+    updateTag(deliveryTag);
+    return null;
+  });
 }

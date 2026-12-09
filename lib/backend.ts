@@ -12,6 +12,23 @@ type BackendResult<T> =
 
 export const hasBackend = () => Boolean(process.env.API_URL);
 
+/**
+ * Product lookup for content pages (recipes, guides, projects, challenges, articles): live backend prices when
+ * API_URL is set. If the API is unreachable it falls back to the built-in catalog so a learning page still renders
+ * (checkout re-prices every line on the server either way).
+ */
+export async function productLookup(): Promise<(slug: string) => Product | undefined> {
+  let list: Product[];
+  try {
+    list = await storeProducts();
+  } catch (error) {
+    console.error("[makerbangla] catalog unavailable, using the built-in list", error);
+    list = products;
+  }
+  const bySlug = new Map(list.map((product) => [product.slug, product]));
+  return (slug) => bySlug.get(slug);
+}
+
 export async function storeProducts(): Promise<Product[]> {
   "use cache";
   cacheTag("catalog");

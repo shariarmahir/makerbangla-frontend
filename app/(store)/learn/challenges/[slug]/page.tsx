@@ -11,7 +11,8 @@ import { MagicAnchor } from "@/components/ui/magic-button";
 import { sendChallengeJoin } from "@/app/actions";
 import { learningFeaturePath } from "@/lib/account/profile";
 import { requireLearningMember } from "@/lib/account/service";
-import { getProduct, productVisual } from "@/lib/catalog";
+import { productVisual } from "@/lib/catalog";
+import { productLookup } from "@/lib/backend";
 import { teamChallenges, teamChallengePath } from "@/lib/challenges/catalog";
 import { findPublishedChallenge } from "@/lib/challenges/published";
 import { site } from "@/lib/site";
@@ -51,6 +52,7 @@ async function ChallengeDetails({ params, searchParams }: Props) {
   const joining = feature === "join";
   const sharing = feature === "share";
   if (joining || sharing) await requireLearningMember(learningFeaturePath(path, feature));
+  const getProduct = await productLookup();
   const equipment = challenge.equipment.map(getProduct).filter((product) => product !== undefined);
   const subject = encodeURIComponent(`Team challenge inquiry — ${challenge.title}`);
   const body = encodeURIComponent(
@@ -140,7 +142,7 @@ async function ChallengeDetails({ params, searchParams }: Props) {
           <p className="mt-3 max-w-sm text-base text-ink-2">Tell MakerBangla who’s on your team and when you’d like to take part. We’ll reply with availability and entry terms.</p>
           <a href={`mailto:${site.email}?subject=${subject}&body=${body}`} className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-brand-strong hover:underline"><Mail aria-hidden className="size-4" /> Email MakerBangla</a>
         </div>
-        <ContactForm initialMessage="Team or institution:\nNumber of participants:\nPreferred dates:\n" submitLabel="Send join request" submitAction={sendChallengeJoin.bind(null, challenge.slug)} />
+        <ContactForm initialMessage={"Team or institution:\nNumber of participants:\nPreferred dates:\n"} submitLabel="Send join request" submitAction={sendChallengeJoin.bind(null, challenge.slug)} />
       </section>}
     </>
   );

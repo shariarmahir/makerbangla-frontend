@@ -11,6 +11,9 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
+  // Maker project build videos (privacy-enhanced YouTube player only). Site-wide, because a client-side navigation
+  // keeps the policy of the first page loaded, so a per-route rule would block videos reached from other pages.
+  "frame-src https://www.youtube-nocookie.com",
   `connect-src 'self'${isDev ? " ws:" : ""}`,
   "frame-ancestors 'none'",
   "form-action 'self'",
@@ -21,7 +24,9 @@ const csp = [
 
 const securityHeaders = [
   { key: "Content-Security-Policy", value: csp },
-  { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
+  // Apex only for now: subdomains (mail, webmail, the old cPanel host) may not all have HTTPS until the DNS move is
+  // finished. Add "; includeSubDomains; preload" once every subdomain serves HTTPS.
+  { key: "Strict-Transport-Security", value: "max-age=63072000" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
@@ -62,9 +67,10 @@ const nextConfig = (phase: string): NextConfig => ({
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
-      { source: "/dashboard/:path*", headers: [{ key: "Content-Security-Policy", value: `${csp}; frame-src 'self' blob:` }] },
-      { source: "/images/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
-      { source: "/brand/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
+      { source: "/dashboard/:path*", headers: [{ key: "Content-Security-Policy", value: csp.replace("frame-src https://www.youtube-nocookie.com", "frame-src 'self' blob:") }] },
+      // Not content-hashed: product photos will be replaced under the same names before launch, so no "immutable".
+      { source: "/images/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] },
+      { source: "/brand/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] },
     ];
   },
 });

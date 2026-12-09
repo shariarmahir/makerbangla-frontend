@@ -7,7 +7,9 @@ import { backendRequest, hasBackend } from "@/lib/backend";
 import { products } from "@/lib/data/catalog";
 import { normalizeBdPhone, type Order, type OrderLine, type PlaceOrderState } from "@/lib/order";
 import { clientIp, limiter } from "@/lib/rate-limit";
-import { deliveryOptions, site } from "@/lib/site";
+import { bdt, dhakaDate } from "@/lib/utils";
+import { getDeliveryOptions } from "@/lib/delivery";
+import { site } from "@/lib/site";
 
 // Order spam brake: 5 orders per IP per 10 minutes, 120 per hour site-wide.
 const perIp = limiter("order", 5, 10 * 60_000);
@@ -31,7 +33,7 @@ function parseItems(raw: string): { slug: string; qty: number }[] | null {
 }
 
 function orderId(now: Date) {
-  const ymd = now.toISOString().slice(2, 10).replace(/-/g, "");
+  const ymd = dhakaDate(now).slice(2).replace(/-/g, "");
   const rand = crypto.randomUUID().replace(/-/g, "").slice(0, 5).toUpperCase();
   return `MB-${ymd}-${rand}`;
 }
@@ -58,7 +60,7 @@ export async function placeOrder(_: PlaceOrderState, form: FormData): Promise<Pl
   const email = text(form, "email", 254).toLowerCase();
   if (email && !EMAIL.test(email)) errors.email = "Enter a valid email address or leave it empty.";
 
-  const delivery = deliveryOptions.find((d) => d.id === form.get("delivery"));
+  const delivery = (await getDeliveryOptions()).find((d) => d.id === form.get("delivery"));
   if (!delivery) return { ok: false, message: "Please choose a delivery option." };
 
   const address = text(form, "address", 200);
@@ -85,6 +87,11 @@ export async function placeOrder(_: PlaceOrderState, form: FormData): Promise<Pl
   if (!perIp.take(clientIp(await headers())) || !siteWide.take("all")) return { ok: false, message: `We're receiving a lot of orders right now. Please call ${site.phone} and we'll take it by phone.` };
 
   const subtotal = lines.reduce((n, l) => n + l.price * l.qty, 0);
+  // Same rule as the backend: a total built from old prices or an old delivery fee is refused, never re-charged.
+  const expected = String(form.get("expectedTotal") ?? "");
+  if (expected && Number(expected) !== subtotal + delivery.fee) {
+    return { ok: false, message: `Prices or the delivery fee changed while you were checking out. The new total is ${bdt(subtotal + delivery.fee)} — please review and place the order again.` };
+  }
   const now = new Date();
   const order: Order = {
     id: orderId(now),

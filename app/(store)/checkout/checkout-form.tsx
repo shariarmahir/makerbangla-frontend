@@ -8,7 +8,7 @@ import { MagicButton, MagicLink } from "@/components/ui/magic-button";
 import { placeOrder } from "./actions";
 import type { PlaceOrderState } from "@/lib/order";
 import { saveOrder } from "@/lib/orders-store";
-import { deliveryOptions, site, type DeliveryId } from "@/lib/site";
+import { site, type DeliveryId, type DeliveryOption } from "@/lib/site";
 import { cart, useStore } from "@/lib/store";
 import { bdt, cn } from "@/lib/utils";
 
@@ -44,7 +44,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
   );
 }
 
-export function CheckoutForm({ contact, prices }: { contact?: { name: string; email: string }; prices?: Record<string, number> }) {
+export function CheckoutForm({ contact, prices, deliveryOptions }: { contact?: { name: string; email: string }; prices?: Record<string, number>; deliveryOptions: DeliveryOption[] }) {
   const mounted = useMounted();
   const router = useRouter();
   const lines = useStore((s) => s.cart);
@@ -53,7 +53,7 @@ export function CheckoutForm({ contact, prices }: { contact?: { name: string; em
   const [state, dispatch, pending] = useActionState<PlaceOrderState, FormData>(placeOrder, null);
   const attempt = useRef<{ form: string; key: string } | null>(null);
 
-  const fee = deliveryOptions.find((d) => d.id === delivery)!.fee;
+  const fee = deliveryOptions.find((d) => d.id === delivery)?.fee ?? 0;
   const errors = state && !state.ok ? state.errors : undefined;
 
   useEffect(() => {
